@@ -27,9 +27,10 @@ public partial class DeckBuilder : Control
     [Signal] public delegate void BackRequestedEventHandler();
 
     public const string StarterPath = "res://Data/starter_machine.json";
-    private const string ShotDir = "C:/Users/vexam/projects/StonerBone/.superpowers/sdd/2026-12-16-stonerbone/";
+    private string _shotDir = "user://";
 
-    private static readonly Vector2 TileSize = CardView.CardSize * 0.5f;
+    private const float TileScale = 0.75f;
+    private static readonly Vector2 TileSize = CardView.CardSize * TileScale;
     private const float PreviewScale = 1.25f;
     private const int UiFont = 26;
 
@@ -57,7 +58,14 @@ public partial class DeckBuilder : Control
 
     public override void _Ready()
     {
-        _autotest = OS.GetCmdlineUserArgs().Contains("--autotest");
+        var args = OS.GetCmdlineUserArgs();
+        _autotest = args.Contains("--autotest");
+        var shotArg = args.FirstOrDefault(a => a.StartsWith("--shotdir="));
+        if (shotArg != null)
+        {
+            _shotDir = shotArg["--shotdir=".Length..].Replace('\\', '/');
+            if (!_shotDir.EndsWith('/')) _shotDir += "/";
+        }
         _pool = CardPool.LoadEmbedded();
         _store = _autotest
             ? new SaveStore(Path.Combine(Path.GetTempPath(), "StonerBone-autotest-" + Guid.NewGuid().ToString("N")))
@@ -97,16 +105,16 @@ public partial class DeckBuilder : Control
         var top = new HBoxContainer();
         top.AddThemeConstantOverride("separation", 12);
         root.AddChild(top);
-        top.AddChild(MakeButton("Back", () => EmitSignal(SignalName.BackRequested)));
+        top.AddChild(MakeButton("Back", Back));
         _deckPicker = new OptionButton { CustomMinimumSize = new Vector2(340, 64), FitToLongestItem = false };
-        _deckPicker.ItemSelected += i => SelectDeck(_decks[(int)i]);
+        _deckPicker.ItemSelected += i => SelectDeck((int)i);
         top.AddChild(_deckPicker);
         _nameEdit = new LineEdit { CustomMinimumSize = new Vector2(340, 64), PlaceholderText = "Deck name" };
         _nameEdit.TextChanged += _ => MarkDirty();
         top.AddChild(_nameEdit);
         top.AddChild(MakeButton("New", NewDeck));
-        top.AddChild(MakeButton("Save", Save));
-        top.AddChild(MakeButton("Save As", SaveAs));
+        top.AddChild(MakeButton("Save", () => Save()));
+        top.AddChild(MakeButton("Save As", () => SaveAs()));
         top.AddChild(MakeButton("Delete", Delete));
         _status = new Label { SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
@@ -202,15 +210,16 @@ public partial class DeckBuilder : Control
     {
         var tile = new Control { CustomMinimumSize = TileSize, Size = TileSize, TooltipText = "" };
         var view = _cardScene.Instantiate<CardView>();
-        view.Scale = new Vector2(0.5f, 0.5f);
+        view.Scale = new Vector2(TileScale, TileScale);
+        view.Ready += () => FitName(view, def);
         view.MouseFilter = MouseFilterEnum.Ignore;
         tile.AddChild(view);
         view.Bind(def);
 
         var badge = new Label { Visible = false, HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center, Position = new Vector2(TileSize.X - 66, 80),
+            VerticalAlignment = VerticalAlignment.Center, Position = new Vector2(TileSize.X - 68, 140),
             Size = new Vector2(56, 40), MouseFilter = MouseFilterEnum.Ignore };
-        badge.AddThemeFontSizeOverride("font_size", 26);
+        badge.AddThemeFontSizeOverride("font_size", 28);
         var badgeBg = new StyleBoxFlat { BgColor = new Color("9be37a") };
         badgeBg.SetCornerRadiusAll(10);
         badge.AddThemeStyleboxOverride("normal", badgeBg);
@@ -228,6 +237,20 @@ public partial class DeckBuilder : Control
         _tiles[def.Id] = (tile, badge);
         return tile;
     }
+
+    // CardView's title clips long names; on a pool tile shrink the font until the whole name fits.
+    private static void FitName(CardView view, CardDef def)
+    {
+        var label = view.GetChildren().OfType<Label>().FirstOrDefault();
+        if (label == null) return;
+        var font = label.GetThemeFont("font");
+        var size = label.GetThemeFontSize("font_size");
+        while (size > 15 && font.GetStringSize(def.Name, HorizontalAlignment.Left, -1, size).X > label.Size.X - 4) size--;
+        label.AddThemeFontSizeOverride("font_size", size);
+    }
+
+    private static readonly AutoPriority[] PriorityItems =
+        { AutoPriority.First, AutoPriority.Normal, AutoPriority.Hold, AutoPriority.Last };
 
     private void OnCardInput(CardDef def, InputEvent e)
     {
@@ -337,6 +360,7 @@ public partial class DeckBuilder : Control
 
     private void RefreshDeck()
     {
+        HidePreview(); // the row under the mouse may be rebuilt or gone
         var deck = CurrentDeck();
         var v = deck.Validate(_pool);
         _total.Text = $"{deck.Size} cards   ({Deck.MinSize} to {Deck.MaxSize})";
@@ -392,9 +416,9 @@ public partial class DeckBuilder : Control
 
         var prio = new OptionButton { CustomMinimumSize = new Vector2(150, 52), FocusMode = FocusModeEnum.None,
             TooltipText = "Auto priority" };
-        foreach (var p in Enum.GetValues<AutoPriority>()) prio.AddItem(p.ToString());
-        prio.Selected = (int)(_priorities.TryGetValue(def.Id, out var cur) ? cur : AutoPriority.Normal);
-        prio.ItemSelected += i => SetPriority(def.Id, (AutoPriority)(int)i);
+        foreach (var p in PriorityItems) prio.AddItem(p.ToString());
+        prio.Selected = Array.IndexOf(PriorityItems, _priorities.TryGetValue(def.Id, out var cur) ? cur : AutoPriority.Normal);
+        prio.ItemSelected += i => SetPriority(def.Id, PriorityItems[(int)i]);
         row.AddChild(prio);
 
         var minus = new Button { Text = "-", CustomMinimumSize = new Vector2(52, 52), FocusMode = FocusModeEnum.None };
@@ -428,11 +452,31 @@ public partial class DeckBuilder : Control
         if (result.Warnings.Count > 0) SetStatus(result.Warnings[0]);
     }
 
-    private void SelectDeck(Deck d)
+    private void SelectDeck(int index)
     {
         HidePreview();
-        LoadIntoEditor(d);
+        var targetId = _decks[index].Id;
+        if (!AutoSave())
+        {
+            _deckPicker.Selected = _decks.FindIndex(d => d.Id == _deckId);
+            return;
+        }
+        ReloadDecks(targetId);
         SetStatus("");
+    }
+
+    /// <summary>Saves pending edits instead of discarding them. False when the save failed.</summary>
+    private bool AutoSave()
+    {
+        if (!_dirty) return true;
+        if (_deckId.Length == 0 && _counts.Count == 0) return true; // an untouched new deck holds nothing
+        return Save();
+    }
+
+    private void Back()
+    {
+        if (!AutoSave()) return;
+        EmitSignal(SignalName.BackRequested);
     }
 
     private void NewDeck()
@@ -447,24 +491,39 @@ public partial class DeckBuilder : Control
         SetStatus("New deck, not saved yet");
     }
 
-    private void Save()
+    private bool Save()
     {
-        if (_deckId.Length == 0) { SaveAs(); return; }
-        var deck = CurrentDeck();
-        _store.SaveDeck(deck);
+        if (_deckId.Length == 0) return SaveAs();
+        return Write(CurrentDeck());
+    }
+
+    private bool SaveAs()
+    {
+        var baseName = CurrentDeck().Name;
+        var name = baseName;
+        for (var i = 1; _decks.Any(d => d.Name == name); i++)
+            name = i == 1 ? $"{baseName} copy" : $"{baseName} copy {i}";
+        var deck = CurrentDeck() with { Id = UniqueId(name), Name = name };
+        if (!Write(deck)) return false;
+        _nameEdit.Text = name;
+        return true;
+    }
+
+    // _deckId only moves to the new deck once the file is on disk.
+    private bool Write(Deck deck)
+    {
+        try { _store.SaveDeck(deck); }
+        catch (Exception e)
+        {
+            SetStatus($"Save failed: {e.Message}");
+            GD.PushError($"Save failed for '{deck.Name}': {e}");
+            return false;
+        }
+        _deckId = deck.Id;
         _dirty = false;
         ReloadDecks(deck.Id);
         SetStatus($"Saved {deck.Name}");
-    }
-
-    private void SaveAs()
-    {
-        var name = CurrentDeck().Name;
-        if (_decks.Any(d => d.Id != _deckId && d.Name == name) || (_deckId.Length > 0 && _decks.Any(d => d.Id == _deckId && d.Name == name)))
-            name += " copy";
-        _nameEdit.Text = name;
-        _deckId = UniqueId(name);
-        Save();
+        return true;
     }
 
     private void Delete()
@@ -481,7 +540,7 @@ public partial class DeckBuilder : Control
         var deck = CurrentDeck();
         var v = deck.Validate(_pool);
         if (!v.IsValid) { SetStatus(v.Errors[0]); return; }
-        if (_dirty || _deckId.Length == 0) Save();
+        if ((_dirty || _deckId.Length == 0) && !Save()) return;
         PlayRequested?.Invoke(CurrentDeck());
     }
 
@@ -536,9 +595,10 @@ public partial class DeckBuilder : Control
         var ids = _pool.ById.Values.OrderBy(d => d.Id, StringComparer.Ordinal).ToList();
         for (var i = 0; CurrentDeck().Size < 61 && i < 10_000; i++) AddCard(ids[i % ids.Count].Id, 1);
         var nonLimited = ids.First(d => !d.Limited).Id;
-        SetPriority(nonLimited, AutoPriority.First);
         AddCard(nonLimited, -1);
         AddCard(nonLimited, 1);
+        SetPriority(nonLimited, AutoPriority.Hold); // after the re-add: removing the last copy clears priority
+        Check(_priorities.GetValueOrDefault(nonLimited, AutoPriority.Normal) == AutoPriority.Hold, "priority set in editor before save");
         Check(CurrentDeck().Size == 61, $"built deck has 61 cards (got {CurrentDeck().Size})");
         SaveAs();
         var saved = CurrentDeck();
@@ -552,7 +612,7 @@ public partial class DeckBuilder : Control
             Check(reloaded.Size == 61, "size round-trips");
             Check(reloaded.Counts.Count == saved.Counts.Count && reloaded.Counts.All(kv => saved.Counts.GetValueOrDefault(kv.Key) == kv.Value),
                 "counts round-trip");
-            Check(reloaded.Priorities.GetValueOrDefault(nonLimited) == AutoPriority.First, "priority round-trips");
+            Check(reloaded.Priorities.TryGetValue(nonLimited, out var rp) && rp == AutoPriority.Hold, "non-default priority (Hold) round-trips");
 
             // Play it: a full auto-played run.
             var run = Run.Start(reloaded.Expand(_pool), 12345UL, _pool.ById.Values);
@@ -582,6 +642,21 @@ public partial class DeckBuilder : Control
         Check(TrashCount() == trashBefore + 1, "Delete moves the file to decks/.trash");
         Check(new SaveStore(_store.Root).LoadDecks(_pool).Decks.All(d => d.Id != saved.Id), "deleted deck no longer loads");
 
+        // Save As never reuses a name.
+        SelectDeck(_decks.FindIndex(d => d.Name == "Starter Machine"));
+        SaveAs();
+        Check(CurrentDeck().Name == "Starter Machine copy", $"first Save As is ' copy' (got '{CurrentDeck().Name}')");
+        SelectDeck(_decks.FindIndex(d => d.Name == "Starter Machine"));
+        SaveAs();
+        Check(CurrentDeck().Name == "Starter Machine copy 2", $"second Save As is ' copy 2' (got '{CurrentDeck().Name}')");
+
+        // Switching decks with unsaved edits saves them instead of discarding.
+        var editedId = _deckId;
+        AddCard(nonLimited, 1);
+        SelectDeck(_decks.FindIndex(d => d.Name == "Starter Machine"));
+        var edited = new SaveStore(_store.Root).LoadDecks(_pool).Decks.First(d => d.Id == editedId);
+        Check(edited.Size == 251, "switching decks auto-saves pending edits");
+
         GD.Print(failures.Count == 0 ? "AUTOTEST OK" : $"AUTOTEST FAILED: {failures.Count}");
         try { Directory.Delete(_store.Root, recursive: true); } catch (IOException) { }
         GetTree().Quit(failures.Count == 0 ? 0 : 1);
@@ -601,7 +676,7 @@ public partial class DeckBuilder : Control
     private void Shot(string file)
     {
         var img = GetViewport().GetTexture().GetImage();
-        img.SavePng(ShotDir + file);
-        GD.Print("shot " + ShotDir + file);
+        img.SavePng(_shotDir + file);
+        GD.Print("shot " + _shotDir + file);
     }
 }
