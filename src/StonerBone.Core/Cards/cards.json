@@ -1,7 +1,7 @@
 [
   {
-    "id": "plain_well",
-    "name": "Plain Well",
+    "id": "dim_puddle",
+    "name": "Dim Puddle",
     "type": "Well",
     "cost": 0,
     "wellCharge": 1,
@@ -11,32 +11,2028 @@
     "rulesText": "Adds 1 to your charge each turn."
   },
   {
-    "id": "deep_well",
-    "name": "Deep Well",
+    "id": "humming_spring",
+    "name": "Humming Spring",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 1,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "Draw",
+        "amount": 1,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Adds 1 to your charge each turn. When played, draw 1 card."
+  },
+  {
+    "id": "moss_cistern",
+    "name": "Moss Cistern",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 1,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "GainLife",
+        "amount": 2,
+        "target": "Self"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Adds 1 to your charge each turn. When played, gain 2 life."
+  },
+  {
+    "id": "ember_vent",
+    "name": "Ember Vent",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 1,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "DealDamage",
+        "amount": 2,
+        "target": "Dummy"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Adds 1 to your charge each turn. When played, deal 2 damage to the Dummy."
+  },
+  {
+    "id": "couch_spring",
+    "name": "Couch Spring",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 1,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "Draw",
+        "amount": 1,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Adds 1 to your charge each turn. When played, draw 1 card."
+  },
+  {
+    "id": "kettle_hole",
+    "name": "Kettle Hole",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 1,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "ProduceCharge",
+        "amount": 1,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Adds 1 to your charge each turn. When played, add 1 charge."
+  },
+  {
+    "id": "glow_basin",
+    "name": "Glow Basin",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 2,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [],
+    "rulesText": "Adds 2 to your charge each turn."
+  },
+  {
+    "id": "drowsy_pool",
+    "name": "Drowsy Pool",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 2,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "Draw",
+        "amount": 1,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Adds 2 to your charge each turn. When played, draw 1 card."
+  },
+  {
+    "id": "smoke_hollow",
+    "name": "Smoke Hollow",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 2,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [],
+    "rulesText": "Adds 2 to your charge each turn."
+  },
+  {
+    "id": "velvet_sink",
+    "name": "Velvet Sink",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 2,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "GainLife",
+        "amount": 2,
+        "target": "Self"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Adds 2 to your charge each turn. When played, gain 2 life."
+  },
+  {
+    "id": "static_brook",
+    "name": "Static Brook",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 2,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "DealDamage",
+        "amount": 1,
+        "target": "Dummy"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Adds 2 to your charge each turn. When played, deal 1 damage to the Dummy."
+  },
+  {
+    "id": "lantern_seep",
+    "name": "Lantern Seep",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 2,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "Draw",
+        "amount": 1,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Adds 2 to your charge each turn. When played, draw 1 card."
+  },
+  {
+    "id": "hazy_fount",
+    "name": "Hazy Fount",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 2,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [],
+    "rulesText": "Adds 2 to your charge each turn."
+  },
+  {
+    "id": "lava_lamp_pond",
+    "name": "Lava Lamp Pond",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 2,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "GainLife",
+        "amount": 1,
+        "target": "Self"
+      },
+      {
+        "kind": "DealDamage",
+        "amount": 1,
+        "target": "Dummy"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Adds 2 to your charge each turn. When played, gain 1 life and deal 1 damage to the Dummy."
+  },
+  {
+    "id": "dreamwater",
+    "name": "Dreamwater",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 2,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "Draw",
+        "amount": 2,
+        "target": "None"
+      },
+      {
+        "kind": "PayLife",
+        "amount": 2,
+        "target": "Self"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Adds 2 to your charge each turn. When played, draw 2 cards and pay 2 life."
+  },
+  {
+    "id": "fuzzy_aquifer",
+    "name": "Fuzzy Aquifer",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 2,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [],
+    "rulesText": "Adds 2 to your charge each turn."
+  },
+  {
+    "id": "snack_tidepool",
+    "name": "Midnight Snack Tidepool",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 2,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "GainLife",
+        "amount": 3,
+        "target": "Self"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Adds 2 to your charge each turn. When played, gain 3 life."
+  },
+  {
+    "id": "slow_river",
+    "name": "Slow River",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 2,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "Dig",
+        "amount": 2,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Adds 2 to your charge each turn. When played, look at the top 2 cards of your deck and play the first non-Well there for free."
+  },
+  {
+    "id": "cosmic_gutter",
+    "name": "Cosmic Gutter",
     "type": "Well",
     "cost": 0,
     "wellCharge": 3,
-    "limited": true,
-    "onPlay": [],
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "PayLife",
+        "amount": 3,
+        "target": "Self"
+      }
+    ],
     "triggers": [],
-    "rulesText": "Adds 3 to your charge each turn. Limited."
+    "rulesText": "Adds 3 to your charge each turn. When played, pay 3 life."
   },
   {
-    "id": "sip_of_life",
-    "name": "Sip of Life",
+    "id": "honey_seam",
+    "name": "Honey Seam",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 3,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "PayLife",
+        "amount": 2,
+        "target": "Self"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Adds 3 to your charge each turn. When played, pay 2 life."
+  },
+  {
+    "id": "echoing_cistern",
+    "name": "Echoing Cistern",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 3,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "PayLife",
+        "amount": 4,
+        "target": "Self"
+      },
+      {
+        "kind": "Draw",
+        "amount": 1,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Adds 3 to your charge each turn. When played, pay 4 life and draw 1 card."
+  },
+  {
+    "id": "maybe_spring",
+    "name": "Wellspring of Maybe",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 1,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "Draw",
+        "amount": 1,
+        "target": "None"
+      },
+      {
+        "kind": "GainLife",
+        "amount": 1,
+        "target": "Self"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Adds 1 to your charge each turn. When played, draw 1 card and gain 1 life."
+  },
+  {
+    "id": "purple_drip",
+    "name": "Purple Drip",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 1,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "Dig",
+        "amount": 1,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Adds 1 to your charge each turn. When played, look at the top card of your deck and play it for free unless it is a Well."
+  },
+  {
+    "id": "deep_groove",
+    "name": "The Deep Groove",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 3,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "PayLife",
+        "amount": 5,
+        "target": "Self"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Adds 3 to your charge each turn. When played, pay 5 life."
+  },
+  {
+    "id": "third_eye_font",
+    "name": "Third Eye Font",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 3,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "Draw",
+        "amount": 2,
+        "target": "None"
+      },
+      {
+        "kind": "PayLife",
+        "amount": 6,
+        "target": "Self"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Adds 3 to your charge each turn. When played, draw 2 cards and pay 6 life."
+  },
+  {
+    "id": "chatter_moth",
+    "name": "Chatter Moth",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "Played",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "Draw",
+            "amount": 1,
+            "target": "None"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever a card is played (this one included), draw 1 card."
+  },
+  {
+    "id": "petal_counter",
+    "name": "Petal Counter",
+    "type": "Engine",
+    "cost": 1,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "Played",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 1,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever a card is played (this one included), gain 1 life."
+  },
+  {
+    "id": "spark_gnat",
+    "name": "Spark Gnat",
+    "type": "Engine",
+    "cost": 1,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "Played",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 1,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever a card is played (this one included), deal 1 damage to the Dummy."
+  },
+  {
+    "id": "pocket_battery",
+    "name": "Pocket Battery",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "Played",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "ProduceCharge",
+            "amount": 1,
+            "target": "None"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever a card is played (this one included), add 1 charge."
+  },
+  {
+    "id": "applause_fern",
+    "name": "Applause Fern",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "Played",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 2,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever a card is played (this one included), gain 2 life."
+  },
+  {
+    "id": "drum_circle",
+    "name": "Drum Circle",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "Played",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 2,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever a card is played (this one included), deal 2 damage to the Dummy."
+  },
+  {
+    "id": "snowball_grub",
+    "name": "Snowball Grub",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "Played",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GrowSelf",
+            "amount": 1,
+            "target": "Self"
+          },
+          {
+            "kind": "DealDamage",
+            "amount": 1,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever a card is played (this one included), swell this card by 1 and deal 1 damage to the Dummy. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "tumbling_avalanche",
+    "name": "Tumbling Avalanche",
+    "type": "Engine",
+    "cost": 5,
+    "wellCharge": 0,
+    "limited": true,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "Played",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "Dig",
+            "amount": 1,
+            "target": "None"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever a card is played (this one included), look at the top card of your deck and play it for free unless it is a Well. Limited."
+  },
+  {
+    "id": "twin_lanterns",
+    "name": "Twin Lanterns",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "Played",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 1,
+            "target": "Self"
+          },
+          {
+            "kind": "DealDamage",
+            "amount": 1,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever a card is played (this one included), gain 1 life and deal 1 damage to the Dummy."
+  },
+  {
+    "id": "gremlin_gardener",
+    "name": "Gremlin Gardener",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "Played",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GrowSelf",
+            "amount": 1,
+            "target": "RandomEngine"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever a card is played (this one included), swell a random Engine of yours by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "kaleidoscope_cat",
+    "name": "Kaleidoscope Cat",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "Played",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 1,
+            "target": "Self"
+          }
+        ]
+      },
+      {
+        "on": "CardDrawn",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 1,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever a card is played (this one included), gain 1 life. Whenever you draw a card, deal 1 damage to the Dummy."
+  },
+  {
+    "id": "jam_session",
+    "name": "Jam Session",
+    "type": "Engine",
+    "cost": 4,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "Played",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "Draw",
+            "amount": 1,
+            "target": "None"
+          },
+          {
+            "kind": "GainLife",
+            "amount": 1,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever a card is played (this one included), draw 1 card and gain 1 life."
+  },
+  {
+    "id": "welcome_mat",
+    "name": "Welcome Mat",
+    "type": "Engine",
+    "cost": 1,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "Entered",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 1,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever a card enters the board (this one included), gain 1 life."
+  },
+  {
+    "id": "door_chime_hornet",
+    "name": "Door Chime Hornet",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "Entered",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 1,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever a card enters the board (this one included), deal 1 damage to the Dummy."
+  },
+  {
+    "id": "curious_doorframe",
+    "name": "Curious Doorframe",
+    "type": "Engine",
+    "cost": 4,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "Entered",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "Draw",
+            "amount": 1,
+            "target": "None"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever a card enters the board (this one included), draw 1 card."
+  },
+  {
+    "id": "housewarming_coil",
+    "name": "Housewarming Coil",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "Entered",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "ProduceCharge",
+            "amount": 1,
+            "target": "None"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever a card enters the board (this one included), add 1 charge."
+  },
+  {
+    "id": "crowd_sponge",
+    "name": "Crowd Sponge",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "Entered",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GrowSelf",
+            "amount": 1,
+            "target": "Self"
+          }
+        ]
+      },
+      {
+        "on": "TurnEnd",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 1,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever a card enters the board (this one included), swell this card by 1. At the end of your turn, deal 1 damage to the Dummy. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "porch_light",
+    "name": "Porch Light",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "Entered",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 2,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever a card enters the board (this one included), gain 2 life."
+  },
+  {
+    "id": "hungry_doorway",
+    "name": "Hungry Doorway",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "Entered",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "Draw",
+            "amount": 1,
+            "target": "None"
+          },
+          {
+            "kind": "PayLife",
+            "amount": 1,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever a card enters the board (this one included), draw 1 card and pay 1 life."
+  },
+  {
+    "id": "sprouting_choir",
+    "name": "Sprouting Choir",
+    "type": "Engine",
+    "cost": 5,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnEnd",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GrowSelf",
+            "amount": 1,
+            "target": "RandomEngine"
+          },
+          {
+            "kind": "GrowSelf",
+            "amount": 1,
+            "target": "RandomEngine"
+          }
+        ]
+      },
+      {
+        "on": "Entered",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 1,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "At the end of your turn, swell a random Engine of yours by 1 and swell a random Engine of yours by 1. Whenever a card enters the board (this one included), gain 1 life. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "guestbook_ghost",
+    "name": "Guestbook Ghost",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "Entered",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 1,
+            "target": "Self"
+          },
+          {
+            "kind": "DealDamage",
+            "amount": 1,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever a card enters the board (this one included), gain 1 life and deal 1 damage to the Dummy."
+  },
+  {
+    "id": "morning_fog",
+    "name": "Morning Fog",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnStart",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "Draw",
+            "amount": 1,
+            "target": "None"
+          }
+        ]
+      }
+    ],
+    "rulesText": "At the start of your turn, draw 1 card."
+  },
+  {
+    "id": "sunrise_bloom",
+    "name": "Sunrise Bloom",
+    "type": "Engine",
+    "cost": 4,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnStart",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "Draw",
+            "amount": 2,
+            "target": "None"
+          }
+        ]
+      }
+    ],
+    "rulesText": "At the start of your turn, draw 2 cards."
+  },
+  {
+    "id": "coffee_kettle",
+    "name": "Coffee Kettle",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnStart",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "ProduceCharge",
+            "amount": 2,
+            "target": "None"
+          }
+        ]
+      }
+    ],
+    "rulesText": "At the start of your turn, add 2 charge."
+  },
+  {
+    "id": "pilot_ember",
+    "name": "Pilot Ember",
+    "type": "Engine",
+    "cost": 1,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnStart",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "ProduceCharge",
+            "amount": 1,
+            "target": "None"
+          }
+        ]
+      }
+    ],
+    "rulesText": "At the start of your turn, add 1 charge."
+  },
+  {
+    "id": "dew_collector",
+    "name": "Dew Collector",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnStart",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 3,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "At the start of your turn, gain 3 life."
+  },
+  {
+    "id": "alarm_clock_wasp",
+    "name": "Alarm Clock Wasp",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnStart",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 3,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "At the start of your turn, deal 3 damage to the Dummy."
+  },
+  {
+    "id": "mitosis_jelly",
+    "name": "Mitosis Jelly",
     "type": "Spark",
+    "cost": 4,
+    "wellCharge": 0,
+    "limited": true,
+    "onPlay": [
+      {
+        "kind": "CreateToken",
+        "amount": 1,
+        "target": "Self",
+        "tokenId": "mitosis_jelly"
+      }
+    ],
+    "triggers": [
+      {
+        "on": "TurnStart",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "CreateToken",
+            "amount": 1,
+            "target": "Self",
+            "tokenId": "mitosis_jelly"
+          }
+        ]
+      },
+      {
+        "on": "TurnEnd",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 1,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Put a copy of this card onto the board. At the start of your turn, put a copy of this card onto the board. At the end of your turn, deal 1 damage to the Dummy. (Its copies stay on the board. Swell never reaches them.) Limited."
+  },
+  {
+    "id": "fractal_fern",
+    "name": "Fractal Fern",
+    "type": "Spark",
+    "cost": 4,
+    "wellCharge": 0,
+    "limited": true,
+    "onPlay": [
+      {
+        "kind": "CreateToken",
+        "amount": 1,
+        "target": "Self",
+        "tokenId": "fractal_fern"
+      }
+    ],
+    "triggers": [
+      {
+        "on": "TurnStart",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "CreateToken",
+            "amount": 1,
+            "target": "Self",
+            "tokenId": "fractal_fern"
+          }
+        ]
+      },
+      {
+        "on": "TurnEnd",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 1,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Put a copy of this card onto the board. At the start of your turn, put a copy of this card onto the board. At the end of your turn, gain 1 life. (Its copies stay on the board. Swell never reaches them.) Limited."
+  },
+  {
+    "id": "gardener_spirit",
+    "name": "Gardener Spirit",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnStart",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GrowSelf",
+            "amount": 1,
+            "target": "LargestEngine"
+          }
+        ]
+      }
+    ],
+    "rulesText": "At the start of your turn, swell your Engine with the most swell by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "tide_of_mulch",
+    "name": "Tide of Mulch",
+    "type": "Engine",
+    "cost": 5,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnStart",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GrowSelf",
+            "amount": 2,
+            "target": "LargestEngine"
+          }
+        ]
+      }
+    ],
+    "rulesText": "At the start of your turn, swell your Engine with the most swell by 2. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "shovel_prophet",
+    "name": "Shovel Prophet",
+    "type": "Engine",
+    "cost": 4,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnStart",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "Dig",
+            "amount": 2,
+            "target": "None"
+          }
+        ]
+      }
+    ],
+    "rulesText": "At the start of your turn, look at the top 2 cards of your deck and play the first non-Well there for free."
+  },
+  {
+    "id": "breakfast_oracle",
+    "name": "Breakfast Oracle",
+    "type": "Engine",
+    "cost": 4,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnStart",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "Draw",
+            "amount": 1,
+            "target": "None"
+          },
+          {
+            "kind": "ProduceCharge",
+            "amount": 1,
+            "target": "None"
+          }
+        ]
+      }
+    ],
+    "rulesText": "At the start of your turn, draw 1 card and add 1 charge."
+  },
+  {
+    "id": "sundial_toad",
+    "name": "Sundial Toad",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnStart",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 2,
+            "target": "Self"
+          }
+        ]
+      },
+      {
+        "on": "TurnEnd",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 2,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "At the start of your turn, gain 2 life. At the end of your turn, deal 2 damage to the Dummy."
+  },
+  {
+    "id": "slow_bloomer",
+    "name": "Slow Bloomer",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnStart",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GrowSelf",
+            "amount": 1,
+            "target": "Self"
+          }
+        ]
+      },
+      {
+        "on": "TurnEnd",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 1,
+            "target": "Self"
+          },
+          {
+            "kind": "DealDamage",
+            "amount": 1,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "At the start of your turn, swell this card by 1. At the end of your turn, gain 1 life and deal 1 damage to the Dummy. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "lullaby_moth",
+    "name": "Lullaby Moth",
+    "type": "Engine",
+    "cost": 1,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnEnd",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 2,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "At the end of your turn, gain 2 life."
+  },
+  {
+    "id": "last_call_imp",
+    "name": "Last Call Imp",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnEnd",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 2,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "At the end of your turn, deal 2 damage to the Dummy."
+  },
+  {
+    "id": "bedtime_story",
+    "name": "Bedtime Story",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnEnd",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "Draw",
+            "amount": 1,
+            "target": "None"
+          }
+        ]
+      }
+    ],
+    "rulesText": "At the end of your turn, draw 1 card."
+  },
+  {
+    "id": "midnight_oil",
+    "name": "Midnight Oil",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnEnd",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 4,
+            "target": "Dummy"
+          },
+          {
+            "kind": "PayLife",
+            "amount": 1,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "At the end of your turn, deal 4 damage to the Dummy and pay 1 life."
+  },
+  {
+    "id": "lucky_dice_spirit",
+    "name": "Lucky Dice Spirit",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnEnd",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GrowSelf",
+            "amount": 2,
+            "target": "RandomEngine"
+          }
+        ]
+      }
+    ],
+    "rulesText": "At the end of your turn, swell a random Engine of yours by 2. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "night_spore",
+    "name": "Night Spore",
+    "type": "Spark",
+    "cost": 4,
+    "wellCharge": 0,
+    "limited": true,
+    "onPlay": [
+      {
+        "kind": "CreateToken",
+        "amount": 1,
+        "target": "Self",
+        "tokenId": "night_spore"
+      }
+    ],
+    "triggers": [
+      {
+        "on": "TurnEnd",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "CreateToken",
+            "amount": 1,
+            "target": "Self",
+            "tokenId": "night_spore"
+          }
+        ]
+      },
+      {
+        "on": "CardDrawn",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 1,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Put a copy of this card onto the board. At the end of your turn, put a copy of this card onto the board. Whenever you draw a card, gain 1 life. (Its copies stay on the board. Swell never reaches them.) Limited."
+  },
+  {
+    "id": "dream_journal",
+    "name": "Dream Journal",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnEnd",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "Draw",
+            "amount": 2,
+            "target": "None"
+          },
+          {
+            "kind": "PayLife",
+            "amount": 2,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "At the end of your turn, draw 2 cards and pay 2 life."
+  },
+  {
+    "id": "page_turner",
+    "name": "Page Turner",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "CardDrawn",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 1,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever you draw a card, gain 1 life."
+  },
+  {
+    "id": "papercut_pixie",
+    "name": "Papercut Pixie",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "CardDrawn",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 1,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever you draw a card, deal 1 damage to the Dummy."
+  },
+  {
+    "id": "librarian_coil",
+    "name": "Librarian Coil",
+    "type": "Engine",
+    "cost": 4,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "CardDrawn",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "ProduceCharge",
+            "amount": 1,
+            "target": "None"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever you draw a card, add 1 charge."
+  },
+  {
+    "id": "bookworm_duet",
+    "name": "Bookworm Duet",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "CardDrawn",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 1,
+            "target": "Self"
+          },
+          {
+            "kind": "DealDamage",
+            "amount": 1,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever you draw a card, gain 1 life and deal 1 damage to the Dummy."
+  },
+  {
+    "id": "hoarding_owl",
+    "name": "Hoarding Owl",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "CardDrawn",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GrowSelf",
+            "amount": 1,
+            "target": "Self"
+          }
+        ]
+      },
+      {
+        "on": "TurnEnd",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 1,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever you draw a card, swell this card by 1. At the end of your turn, deal 1 damage to the Dummy. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "ink_fungus",
+    "name": "Ink Fungus",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "CardDrawn",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GrowSelf",
+            "amount": 1,
+            "target": "LargestEngine"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever you draw a card, swell your Engine with the most swell by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "bookmark_sprite",
+    "name": "Bookmark Sprite",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "CardDrawn",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GrowSelf",
+            "amount": 1,
+            "target": "RandomEngine"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever you draw a card, swell a random Engine of yours by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "margin_doodler",
+    "name": "Margin Doodler",
+    "type": "Engine",
     "cost": 1,
     "wellCharge": 0,
     "limited": false,
     "onPlay": [
-      { "kind": "GainLife", "amount": 3, "target": "Self" }
+      {
+        "kind": "PayLife",
+        "amount": 2,
+        "target": "Self"
+      }
     ],
-    "triggers": [],
-    "rulesText": "Gain 3 life."
+    "triggers": [
+      {
+        "on": "CardDrawn",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 2,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Pay 2 life. Whenever you draw a card, gain 2 life."
   },
   {
-    "id": "lifegain_to_damage",
-    "name": "Vital Conduit",
+    "id": "speed_reader",
+    "name": "Speed Reader",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "PayLife",
+        "amount": 3,
+        "target": "Self"
+      }
+    ],
+    "triggers": [
+      {
+        "on": "CardDrawn",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 2,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Pay 3 life. Whenever you draw a card, deal 2 damage to the Dummy."
+  },
+  {
+    "id": "static_garden",
+    "name": "Static Garden",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "ChargeProduced",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 1,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever an effect adds charge, gain 1 life."
+  },
+  {
+    "id": "zap_ferret",
+    "name": "Zap Ferret",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "ChargeProduced",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 1,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever an effect adds charge, deal 1 damage to the Dummy."
+  },
+  {
+    "id": "overflow_teapot",
+    "name": "Overflow Teapot",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "ChargeProduced",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 0,
+            "target": "Self",
+            "amountFromEvent": true
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever an effect adds charge, gain that much life."
+  },
+  {
+    "id": "lightning_jar",
+    "name": "Lightning Jar",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "ChargeProduced",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 0,
+            "target": "Dummy",
+            "amountFromEvent": true
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever an effect adds charge, deal that much damage to the Dummy."
+  },
+  {
+    "id": "capacitor_snail",
+    "name": "Capacitor Snail",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "ChargeProduced",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GrowSelf",
+            "amount": 1,
+            "target": "Self"
+          }
+        ]
+      },
+      {
+        "on": "TurnEnd",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 1,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever an effect adds charge, swell this card by 1. At the end of your turn, deal 1 damage to the Dummy. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "solar_hammock",
+    "name": "Solar Hammock",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "ChargeProduced",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 2,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever an effect adds charge, gain 2 life."
+  },
+  {
+    "id": "thunder_snail",
+    "name": "Thunder Snail",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "ChargeProduced",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 2,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever an effect adds charge, deal 2 damage to the Dummy."
+  },
+  {
+    "id": "battery_root",
+    "name": "Battery Root",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "ChargeProduced",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GrowSelf",
+            "amount": 1,
+            "target": "LargestEngine"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever an effect adds charge, swell your Engine with the most swell by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "hum_and_glow",
+    "name": "Hum and Glow",
+    "type": "Engine",
+    "cost": 4,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "ChargeProduced",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 1,
+            "target": "Self"
+          },
+          {
+            "kind": "DealDamage",
+            "amount": 1,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever an effect adds charge, gain 1 life and deal 1 damage to the Dummy."
+  },
+  {
+    "id": "mirror_bloom",
+    "name": "Mirror Bloom",
+    "type": "Engine",
+    "cost": 4,
+    "wellCharge": 0,
+    "limited": true,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "ChargeProduced",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "CopyTrigger",
+            "amount": 0,
+            "target": "None"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever an effect adds charge, the trigger that caused that event fires once more (a repeat is never repeated). Limited."
+  },
+  {
+    "id": "heartburn_siphon",
+    "name": "Heartburn Siphon",
     "type": "Engine",
     "cost": 2,
     "wellCharge": 0,
@@ -47,15 +2043,182 @@
         "on": "LifeGained",
         "onlyMine": true,
         "effects": [
-          { "kind": "DealDamage", "amount": 0, "target": "Dummy", "amountFromEvent": true }
+          {
+            "kind": "DealDamage",
+            "amount": 0,
+            "target": "Dummy",
+            "amountFromEvent": true
+          }
         ]
       }
     ],
-    "rulesText": "Whenever you gain life, deal that much damage to the dummy."
+    "rulesText": "Whenever you gain life, deal that much damage to the Dummy."
   },
   {
-    "id": "card_drip",
-    "name": "Card Drip",
+    "id": "pulse_wasp",
+    "name": "Pulse Wasp",
+    "type": "Engine",
+    "cost": 1,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "LifeGained",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 1,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever you gain life, deal 1 damage to the Dummy."
+  },
+  {
+    "id": "blood_orange_hornet",
+    "name": "Blood Orange Hornet",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "LifeGained",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 2,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever you gain life, deal 2 damage to the Dummy."
+  },
+  {
+    "id": "gratitude_cannon",
+    "name": "Gratitude Cannon",
+    "type": "Engine",
+    "cost": 5,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "LifeGained",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 0,
+            "target": "Dummy",
+            "amountFromEvent": true
+          },
+          {
+            "kind": "DealDamage",
+            "amount": 0,
+            "target": "Dummy",
+            "amountFromEvent": true
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever you gain life, deal that much damage to the Dummy and deal that much damage to the Dummy."
+  },
+  {
+    "id": "swollen_moon",
+    "name": "Swollen Moon",
+    "type": "Engine",
+    "cost": 4,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "LifeGained",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GrowSelf",
+            "amount": 1,
+            "target": "Self"
+          },
+          {
+            "kind": "DealDamage",
+            "amount": 1,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever you gain life, swell this card by 1 and deal 1 damage to the Dummy. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "heart_gardener",
+    "name": "Heart Gardener",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "LifeGained",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GrowSelf",
+            "amount": 1,
+            "target": "LargestEngine"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever you gain life, swell your Engine with the most swell by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "mellow_leech",
+    "name": "Mellow Leech",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "LifeGained",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 0,
+            "target": "Dummy",
+            "amountFromEvent": true
+          }
+        ]
+      },
+      {
+        "on": "TurnEnd",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 1,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever you gain life, deal that much damage to the Dummy. At the end of your turn, gain 1 life."
+  },
+  {
+    "id": "glad_thunder",
+    "name": "Glad Thunder",
     "type": "Engine",
     "cost": 2,
     "wellCharge": 0,
@@ -63,26 +2226,1367 @@
     "onPlay": [],
     "triggers": [
       {
-        "on": "TurnStart",
-        "onlyMine": false,
+        "on": "LifeGained",
+        "onlyMine": true,
         "effects": [
-          { "kind": "Draw", "amount": 1, "target": "Self" }
+          {
+            "kind": "DealDamage",
+            "amount": 1,
+            "target": "Dummy"
+          }
+        ]
+      },
+      {
+        "on": "TurnStart",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 1,
+            "target": "Self"
+          }
         ]
       }
     ],
-    "rulesText": "At the start of each turn, draw a card."
+    "rulesText": "Whenever you gain life, deal 1 damage to the Dummy. At the start of your turn, gain 1 life."
   },
   {
-    "id": "spark_of_ruin",
-    "name": "Spark of Ruin",
+    "id": "echo_heart",
+    "name": "Echo Heart",
+    "type": "Engine",
+    "cost": 4,
+    "wellCharge": 0,
+    "limited": true,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "LifeGained",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "CopyTrigger",
+            "amount": 0,
+            "target": "None"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever you gain life, the trigger that caused that event fires once more (a repeat is never repeated). Limited."
+  },
+  {
+    "id": "gain_knob",
+    "name": "The Gain Knob",
+    "type": "Engine",
+    "cost": 4,
+    "wellCharge": 0,
+    "limited": true,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "LifeGained",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DoubleNext",
+            "amount": 0,
+            "target": "None"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever you gain life, double the next amount any effect uses. Limited."
+  },
+  {
+    "id": "rosy_blur",
+    "name": "Rosy Blur",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "LifeGained",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GrowSelf",
+            "amount": 1,
+            "target": "RandomEngine"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever you gain life, swell a random Engine of yours by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "reverb_skull",
+    "name": "Reverb Skull",
+    "type": "Engine",
+    "cost": 5,
+    "wellCharge": 0,
+    "limited": true,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "DamageDealt",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "CopyTrigger",
+            "amount": 0,
+            "target": "None"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever damage is dealt to the Dummy, the trigger that caused that event fires once more (a repeat is never repeated). Limited."
+  },
+  {
+    "id": "bruise_collector",
+    "name": "Bruise Collector",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "DamageDealt",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GrowSelf",
+            "amount": 1,
+            "target": "Self"
+          }
+        ]
+      },
+      {
+        "on": "TurnEnd",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 1,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever damage is dealt to the Dummy, swell this card by 1. At the end of your turn, deal 1 damage to the Dummy. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "scar_gardener",
+    "name": "Scar Gardener",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "DamageDealt",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GrowSelf",
+            "amount": 1,
+            "target": "LargestEngine"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever damage is dealt to the Dummy, swell your Engine with the most swell by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "ouroboros_noodle",
+    "name": "Ouroboros Noodle",
+    "type": "Engine",
+    "cost": 5,
+    "wellCharge": 0,
+    "limited": true,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "DamageDealt",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 1,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever damage is dealt to the Dummy, gain 1 life. Limited."
+  },
+  {
+    "id": "feedback_dynamo",
+    "name": "Feedback Dynamo",
+    "type": "Engine",
+    "cost": 5,
+    "wellCharge": 0,
+    "limited": true,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "DamageDealt",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "ProduceCharge",
+            "amount": 1,
+            "target": "None"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever damage is dealt to the Dummy, add 1 charge. Limited."
+  },
+  {
+    "id": "thud_moss",
+    "name": "Thud Moss",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "DamageDealt",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GrowSelf",
+            "amount": 1,
+            "target": "RandomEngine"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever damage is dealt to the Dummy, swell a random Engine of yours by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "velvet_hourglass",
+    "name": "Velvet Hourglass",
+    "type": "Engine",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnStart",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "Draw",
+            "amount": 1,
+            "target": "None"
+          }
+        ]
+      },
+      {
+        "on": "TurnEnd",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 2,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "At the start of your turn, draw 1 card. At the end of your turn, gain 2 life."
+  },
+  {
+    "id": "sleepy_volcano",
+    "name": "Sleepy Volcano",
+    "type": "Engine",
+    "cost": 4,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "PayLife",
+        "amount": 4,
+        "target": "Self"
+      }
+    ],
+    "triggers": [
+      {
+        "on": "TurnEnd",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 6,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Pay 4 life. At the end of your turn, deal 6 damage to the Dummy."
+  },
+  {
+    "id": "pinwheel_drone",
+    "name": "Pinwheel Drone",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "PayLife",
+        "amount": 3,
+        "target": "Self"
+      }
+    ],
+    "triggers": [
+      {
+        "on": "Played",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "ProduceCharge",
+            "amount": 1,
+            "target": "None"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Pay 3 life. Whenever a card is played (this one included), add 1 charge."
+  },
+  {
+    "id": "couch_kraken",
+    "name": "Couch Kraken",
+    "type": "Engine",
+    "cost": 6,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnStart",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "Draw",
+            "amount": 2,
+            "target": "None"
+          },
+          {
+            "kind": "ProduceCharge",
+            "amount": 2,
+            "target": "None"
+          },
+          {
+            "kind": "GainLife",
+            "amount": 2,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "At the start of your turn, draw 2 cards, add 2 charge and gain 2 life."
+  },
+  {
+    "id": "fizzing_totem",
+    "name": "Fizzing Totem",
+    "type": "Engine",
+    "cost": 4,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "Entered",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "ProduceCharge",
+            "amount": 1,
+            "target": "None"
+          }
+        ]
+      },
+      {
+        "on": "CardDrawn",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 1,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Whenever a card enters the board (this one included), add 1 charge. Whenever you draw a card, gain 1 life."
+  },
+  {
+    "id": "cloud_tortoise",
+    "name": "Cloud Tortoise",
+    "type": "Engine",
+    "cost": 1,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "Draw",
+        "amount": 1,
+        "target": "None"
+      }
+    ],
+    "triggers": [
+      {
+        "on": "TurnEnd",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 1,
+            "target": "Self"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Draw 1 card. At the end of your turn, gain 1 life."
+  },
+  {
+    "id": "disco_beetle",
+    "name": "Disco Beetle",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "Draw",
+        "amount": 1,
+        "target": "None"
+      }
+    ],
+    "triggers": [
+      {
+        "on": "Played",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 1,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "Draw 1 card. Whenever a card is played (this one included), deal 1 damage to the Dummy."
+  },
+  {
+    "id": "mind_balloon",
+    "name": "Mind Balloon",
+    "type": "Engine",
+    "cost": 5,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnStart",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GrowSelf",
+            "amount": 2,
+            "target": "Self"
+          }
+        ]
+      },
+      {
+        "on": "CardDrawn",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "DealDamage",
+            "amount": 1,
+            "target": "Dummy"
+          }
+        ]
+      }
+    ],
+    "rulesText": "At the start of your turn, swell this card by 2. Whenever you draw a card, deal 1 damage to the Dummy. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "sip_of_sunshine",
+    "name": "Sip of Sunshine",
     "type": "Spark",
     "cost": 1,
     "wellCharge": 0,
     "limited": false,
     "onPlay": [
-      { "kind": "DealDamage", "amount": 5, "target": "Dummy" }
+      {
+        "kind": "GainLife",
+        "amount": 3,
+        "target": "Self"
+      }
     ],
     "triggers": [],
-    "rulesText": "Deal 5 damage to the dummy."
+    "rulesText": "Gain 3 life."
+  },
+  {
+    "id": "picnic_blanket",
+    "name": "Picnic Blanket",
+    "type": "Spark",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "GainLife",
+        "amount": 6,
+        "target": "Self"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Gain 6 life."
+  },
+  {
+    "id": "feast_of_clouds",
+    "name": "Feast of Clouds",
+    "type": "Spark",
+    "cost": 4,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "GainLife",
+        "amount": 12,
+        "target": "Self"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Gain 12 life."
+  },
+  {
+    "id": "pebble_toss",
+    "name": "Pebble Toss",
+    "type": "Spark",
+    "cost": 1,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "DealDamage",
+        "amount": 3,
+        "target": "Dummy"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Deal 3 damage to the Dummy."
+  },
+  {
+    "id": "stubbed_toe_hex",
+    "name": "Stubbed Toe Hex",
+    "type": "Spark",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "DealDamage",
+        "amount": 6,
+        "target": "Dummy"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Deal 6 damage to the Dummy."
+  },
+  {
+    "id": "meteor_burp",
+    "name": "Meteor Burp",
+    "type": "Spark",
+    "cost": 4,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "DealDamage",
+        "amount": 12,
+        "target": "Dummy"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Deal 12 damage to the Dummy."
+  },
+  {
+    "id": "couch_cushion_dig",
+    "name": "Couch Cushion Dig",
+    "type": "Spark",
+    "cost": 1,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "Draw",
+        "amount": 2,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Draw 2 cards."
+  },
+  {
+    "id": "fridge_raid",
+    "name": "Fridge Raid",
+    "type": "Spark",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "Draw",
+        "amount": 3,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Draw 3 cards."
+  },
+  {
+    "id": "sudden_recall",
+    "name": "Sudden Recall",
+    "type": "Spark",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "Draw",
+        "amount": 5,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Draw 5 cards."
+  },
+  {
+    "id": "rabbit_hole",
+    "name": "Rabbit Hole",
+    "type": "Spark",
+    "cost": 1,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "Dig",
+        "amount": 3,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Look at the top 3 cards of your deck and play the first non-Well there for free."
+  },
+  {
+    "id": "deeper_rabbit_hole",
+    "name": "Deeper Rabbit Hole",
+    "type": "Spark",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "Dig",
+        "amount": 5,
+        "target": "None"
+      },
+      {
+        "kind": "Draw",
+        "amount": 1,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Look at the top 5 cards of your deck and play the first non-Well there for free and draw 1 card."
+  },
+  {
+    "id": "pocket_lint",
+    "name": "Pocket Lint",
+    "type": "Spark",
+    "cost": 0,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "ProduceCharge",
+        "amount": 2,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Add 2 charge."
+  },
+  {
+    "id": "sugar_rush",
+    "name": "Sugar Rush",
+    "type": "Spark",
+    "cost": 1,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "ProduceCharge",
+        "amount": 3,
+        "target": "None"
+      },
+      {
+        "kind": "Draw",
+        "amount": 1,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Add 3 charge and draw 1 card."
+  },
+  {
+    "id": "bargain_with_fog",
+    "name": "Bargain with the Fog",
+    "type": "Spark",
+    "cost": 1,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "PayLife",
+        "amount": 3,
+        "target": "Self"
+      },
+      {
+        "kind": "Draw",
+        "amount": 3,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Pay 3 life and draw 3 cards."
+  },
+  {
+    "id": "bloodletting_kazoo",
+    "name": "Bloodletting Kazoo",
+    "type": "Spark",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "PayLife",
+        "amount": 5,
+        "target": "Self"
+      },
+      {
+        "kind": "DealDamage",
+        "amount": 10,
+        "target": "Dummy"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Pay 5 life and deal 10 damage to the Dummy."
+  },
+  {
+    "id": "herbal_tea",
+    "name": "Herbal Tea",
+    "type": "Spark",
+    "cost": 1,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "GainLife",
+        "amount": 2,
+        "target": "Self"
+      },
+      {
+        "kind": "Draw",
+        "amount": 1,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Gain 2 life and draw 1 card."
+  },
+  {
+    "id": "zippy_spark",
+    "name": "Zippy Spark",
+    "type": "Spark",
+    "cost": 1,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "DealDamage",
+        "amount": 2,
+        "target": "Dummy"
+      },
+      {
+        "kind": "Draw",
+        "amount": 1,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Deal 2 damage to the Dummy and draw 1 card."
+  },
+  {
+    "id": "fertilizer_bomb",
+    "name": "Fertilizer Bomb",
+    "type": "Spark",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "GrowSelf",
+        "amount": 3,
+        "target": "LargestEngine"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Swell your Engine with the most swell by 3. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "warm_rain",
+    "name": "Warm Rain",
+    "type": "Spark",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "GrowSelf",
+        "amount": 1,
+        "target": "RandomEngine"
+      },
+      {
+        "kind": "GrowSelf",
+        "amount": 1,
+        "target": "RandomEngine"
+      },
+      {
+        "kind": "GrowSelf",
+        "amount": 1,
+        "target": "RandomEngine"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Swell a random Engine of yours by 1, swell a random Engine of yours by 1 and swell a random Engine of yours by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "fortune_cookie",
+    "name": "Fortune Cookie",
+    "type": "Spark",
+    "cost": 1,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "GrowSelf",
+        "amount": 2,
+        "target": "RandomEngine"
+      },
+      {
+        "kind": "Draw",
+        "amount": 1,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Swell a random Engine of yours by 2 and draw 1 card. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "twice_told_hug",
+    "name": "Twice Told Hug",
+    "type": "Spark",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "DoubleNext",
+        "amount": 0,
+        "target": "None"
+      },
+      {
+        "kind": "GainLife",
+        "amount": 5,
+        "target": "Self"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Double the next amount any effect uses and gain 5 life."
+  },
+  {
+    "id": "quadruple_bonk",
+    "name": "Quadruple Bonk",
+    "type": "Spark",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "DoubleNext",
+        "amount": 0,
+        "target": "None"
+      },
+      {
+        "kind": "DoubleNext",
+        "amount": 0,
+        "target": "None"
+      },
+      {
+        "kind": "DealDamage",
+        "amount": 5,
+        "target": "Dummy"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Double the next amount any effect uses, double the next amount any effect uses and deal 5 damage to the Dummy."
+  },
+  {
+    "id": "double_vision",
+    "name": "Double Vision",
+    "type": "Spark",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "DoubleNext",
+        "amount": 0,
+        "target": "None"
+      },
+      {
+        "kind": "Draw",
+        "amount": 3,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Double the next amount any effect uses and draw 3 cards."
+  },
+  {
+    "id": "yin_yang_snack",
+    "name": "Yin Yang Snack",
+    "type": "Spark",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "GainLife",
+        "amount": 4,
+        "target": "Self"
+      },
+      {
+        "kind": "DealDamage",
+        "amount": 4,
+        "target": "Dummy"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Gain 4 life and deal 4 damage to the Dummy."
+  },
+  {
+    "id": "peek_and_poke",
+    "name": "Peek and Poke",
+    "type": "Spark",
+    "cost": 1,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "Draw",
+        "amount": 1,
+        "target": "None"
+      },
+      {
+        "kind": "Dig",
+        "amount": 1,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Draw 1 card and look at the top card of your deck and play it for free unless it is a Well."
+  },
+  {
+    "id": "everything_bagel",
+    "name": "Everything Bagel",
+    "type": "Spark",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "ProduceCharge",
+        "amount": 1,
+        "target": "None"
+      },
+      {
+        "kind": "Draw",
+        "amount": 1,
+        "target": "None"
+      },
+      {
+        "kind": "GainLife",
+        "amount": 1,
+        "target": "Self"
+      },
+      {
+        "kind": "DealDamage",
+        "amount": 1,
+        "target": "Dummy"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Add 1 charge, draw 1 card, gain 1 life and deal 1 damage to the Dummy."
+  },
+  {
+    "id": "deep_breath",
+    "name": "Deep Breath",
+    "type": "Spark",
+    "cost": 0,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "GainLife",
+        "amount": 1,
+        "target": "Self"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Gain 1 life."
+  },
+  {
+    "id": "loud_sneeze",
+    "name": "Loud Sneeze",
+    "type": "Spark",
+    "cost": 0,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "DealDamage",
+        "amount": 1,
+        "target": "Dummy"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Deal 1 damage to the Dummy."
+  },
+  {
+    "id": "brain_static",
+    "name": "Brain Static",
+    "type": "Spark",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "ProduceCharge",
+        "amount": 2,
+        "target": "None"
+      },
+      {
+        "kind": "Dig",
+        "amount": 2,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Add 2 charge and look at the top 2 cards of your deck and play the first non-Well there for free."
+  },
+  {
+    "id": "cosmic_shrug",
+    "name": "Cosmic Shrug",
+    "type": "Spark",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "Draw",
+        "amount": 2,
+        "target": "None"
+      },
+      {
+        "kind": "ProduceCharge",
+        "amount": 2,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Draw 2 cards and add 2 charge."
+  },
+  {
+    "id": "hug_cannon",
+    "name": "Hug Cannon",
+    "type": "Spark",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "GainLife",
+        "amount": 8,
+        "target": "Self"
+      },
+      {
+        "kind": "DealDamage",
+        "amount": 2,
+        "target": "Dummy"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Gain 8 life and deal 2 damage to the Dummy."
+  },
+  {
+    "id": "shooting_star_snack",
+    "name": "Shooting Star Snack",
+    "type": "Spark",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "DealDamage",
+        "amount": 8,
+        "target": "Dummy"
+      },
+      {
+        "kind": "GainLife",
+        "amount": 2,
+        "target": "Self"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Deal 8 damage to the Dummy and gain 2 life."
+  },
+  {
+    "id": "dig_dig_dig",
+    "name": "Dig Dig Dig",
+    "type": "Spark",
+    "cost": 3,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "Dig",
+        "amount": 2,
+        "target": "None"
+      },
+      {
+        "kind": "Dig",
+        "amount": 2,
+        "target": "None"
+      },
+      {
+        "kind": "Dig",
+        "amount": 2,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Look at the top 2 cards of your deck and play the first non-Well there for free, look at the top 2 cards of your deck and play the first non-Well there for free and look at the top 2 cards of your deck and play the first non-Well there for free."
+  },
+  {
+    "id": "drowsy_epiphany",
+    "name": "Drowsy Epiphany",
+    "type": "Spark",
+    "cost": 1,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "PayLife",
+        "amount": 2,
+        "target": "Self"
+      },
+      {
+        "kind": "Dig",
+        "amount": 4,
+        "target": "None"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Pay 2 life and look at the top 4 cards of your deck and play the first non-Well there for free."
+  },
+  {
+    "id": "growth_spurt",
+    "name": "Growth Spurt",
+    "type": "Spark",
+    "cost": 1,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "GrowSelf",
+        "amount": 1,
+        "target": "LargestEngine"
+      },
+      {
+        "kind": "GainLife",
+        "amount": 2,
+        "target": "Self"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Swell your Engine with the most swell by 1 and gain 2 life. (Swell adds to every amount a card uses, the swell it gives included.)"
+  },
+  {
+    "id": "tingle_wave",
+    "name": "Tingle Wave",
+    "type": "Spark",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "GainLife",
+        "amount": 1,
+        "target": "Self"
+      },
+      {
+        "kind": "GainLife",
+        "amount": 1,
+        "target": "Self"
+      },
+      {
+        "kind": "GainLife",
+        "amount": 1,
+        "target": "Self"
+      },
+      {
+        "kind": "GainLife",
+        "amount": 1,
+        "target": "Self"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Gain 1 life, gain 1 life, gain 1 life and gain 1 life."
+  },
+  {
+    "id": "rain_of_pebbles",
+    "name": "Rain of Pebbles",
+    "type": "Spark",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "DealDamage",
+        "amount": 1,
+        "target": "Dummy"
+      },
+      {
+        "kind": "DealDamage",
+        "amount": 1,
+        "target": "Dummy"
+      },
+      {
+        "kind": "DealDamage",
+        "amount": 1,
+        "target": "Dummy"
+      },
+      {
+        "kind": "DealDamage",
+        "amount": 1,
+        "target": "Dummy"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Deal 1 damage to the Dummy, deal 1 damage to the Dummy, deal 1 damage to the Dummy and deal 1 damage to the Dummy."
+  },
+  {
+    "id": "deep_dream_dive",
+    "name": "Deep Dream Dive",
+    "type": "Spark",
+    "cost": 5,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "Draw",
+        "amount": 4,
+        "target": "None"
+      },
+      {
+        "kind": "Dig",
+        "amount": 3,
+        "target": "None"
+      },
+      {
+        "kind": "GainLife",
+        "amount": 3,
+        "target": "Self"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Draw 4 cards, look at the top 3 cards of your deck and play the first non-Well there for free and gain 3 life."
+  },
+  {
+    "id": "battery_sandwich",
+    "name": "Battery Sandwich",
+    "type": "Spark",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "ProduceCharge",
+        "amount": 4,
+        "target": "None"
+      },
+      {
+        "kind": "PayLife",
+        "amount": 2,
+        "target": "Self"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Add 4 charge and pay 2 life."
+  },
+  {
+    "id": "big_exhale",
+    "name": "The Big Exhale",
+    "type": "Spark",
+    "cost": 4,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      {
+        "kind": "DoubleNext",
+        "amount": 0,
+        "target": "None"
+      },
+      {
+        "kind": "DoubleNext",
+        "amount": 0,
+        "target": "None"
+      },
+      {
+        "kind": "DoubleNext",
+        "amount": 0,
+        "target": "None"
+      },
+      {
+        "kind": "GainLife",
+        "amount": 4,
+        "target": "Self"
+      }
+    ],
+    "triggers": [],
+    "rulesText": "Double the next amount any effect uses, double the next amount any effect uses, double the next amount any effect uses and gain 4 life."
   }
 ]
