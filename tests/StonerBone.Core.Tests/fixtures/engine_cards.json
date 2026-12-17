@@ -24,5 +24,11 @@
   { "id": "drip", "name": "Drip", "type": "Engine", "cost": 1,
     "triggers": [ { "on": "TurnStart", "onlyMine": false,
       "effects": [ { "kind": "GainLife", "amount": 1, "target": "Self" } ] } ] },
+  { "id": "doubler", "name": "Doubler", "type": "Engine", "cost": 0,
+    "triggers": [ { "on": "LifeGained", "onlyMine": true,
+      "effects": [ { "kind": "DoubleNext", "amount": 0, "target": "None" } ] } ] },
+  { "id": "greeter", "name": "Greeter", "type": "Engine", "cost": 0,
+    "triggers": [ { "on": "Entered", "onlyMine": false,
+      "effects": [ { "kind": "GainLife", "amount": 1, "target": "Self" } ] } ] },
   { "id": "plain", "name": "Plain Engine", "type": "Engine", "cost": 1 }
 ]

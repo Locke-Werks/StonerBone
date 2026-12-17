@@ -1,4 +1,7 @@
+using System.Runtime.CompilerServices;
 using StonerBone.Core.Cards;
+
+[assembly: InternalsVisibleTo("StonerBone.Core.Tests")]
 
 namespace StonerBone.Core.Sim;
 
@@ -15,6 +18,13 @@ namespace StonerBone.Core.Sim;
 public sealed partial class Resolver
 {
     public const int EventCap = 5_000_000;
+
+    /// <summary>
+    /// Bit length past which a total or amount counts as a cap hit (about 10^1000). Beyond this,
+    /// BigInteger arithmetic per event grows with the number and a doubling loop goes quadratic
+    /// long before the event cap.
+    /// </summary>
+    public const long MagnitudeCapBits = 3322;
 
     /// <summary>The trigger whose effect emitted an event, kept by value so CopyTrigger can re-enqueue it.</summary>
     private struct Cause
@@ -146,6 +156,14 @@ public sealed partial class Resolver
     }
 
     private int Seq() => _s.NextSeq++;
+
+    /// <summary>True (and the resolution capped) when n is past the magnitude ceiling.</summary>
+    private bool TooBig(Num n)
+    {
+        if (n.Value.GetBitLength() <= MagnitudeCapBits) return false;
+        _capped = true;
+        return true;
+    }
 
     /// <summary>Records an event. False once the cap is hit; the caller then stops.</summary>
     private bool Emit(SimEvent e)

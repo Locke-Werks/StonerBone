@@ -27,6 +27,10 @@ internal static class EngineTestKit
         return p;
     }
 
+    /// <summary>Plays a card through the resolver's lower-cap overload, so cap tests stay small.</summary>
+    public static IReadOnlyList<SimEvent> PlayCapped(Run run, string id, int cap) =>
+        Resolver.Resolve(run.State, new Rng(1), r => r.PlayCard(C(id)), cap);
+
     public static IReadOnlyList<SimEvent> PlayCard(Run run, string id)
     {
         run.State.Hand.Add(C(id));

@@ -86,12 +86,12 @@ public class ResolverTests
     public void Infinite_loop_hits_cap_and_flags_turn()
     {
         var run = Setup(1, "conduit", "bloodbloom");
-        var events = PlayCard(run, "gain5");
+        var events = PlayCapped(run, "gain5", 10_000);
 
         var cap = Assert.IsType<CapReached>(events[^1]);
         Assert.True(cap.DamageInfinite);
         Assert.True(cap.LifeInfinite);
-        Assert.Equal(Resolver.EventCap + 1, events.Count);
+        Assert.Equal(10_001, events.Count);
         Assert.Equal(1, run.State.DamageInfiniteTurn);
         Assert.Equal(1, run.State.LifeInfiniteTurn);
     }
@@ -101,7 +101,7 @@ public class ResolverTests
     {
         var run = Setup(1, "feedback");
         run.State.Turn = 3;
-        var events = PlayCard(run, "ping1");
+        var events = PlayCapped(run, "ping1", 10_000);
 
         var cap = Assert.IsType<CapReached>(events[^1]);
         Assert.True(cap.DamageInfinite);
@@ -118,6 +118,42 @@ public class ResolverTests
         Assert.Equal((Num)21, run.State.Life);
         Assert.Contains(events, e => e is TriggerFired { On: EventKind.TurnStart });
         Assert.Contains(events, e => e is CardDrawn { SourceUid: 0 });
+    }
+
+    [Fact]
+    public void Magnitude_ceiling_counts_as_cap()
+    {
+        var run = Setup(1, "doubler", "conduit", "bloodbloom");
+        var events = PlayCard(run, "gain5");
+
+        var cap = Assert.IsType<CapReached>(events[^1]);
+        Assert.True(cap.DamageInfinite);
+        Assert.True(cap.LifeInfinite);
+        Assert.True(events.Count < 100_000, $"{events.Count} events: the ceiling should trip long before the event cap.");
+        Assert.True(run.State.Life.Value.GetBitLength() > Resolver.MagnitudeCapBits
+                    || run.State.Damage.Value.GetBitLength() > Resolver.MagnitudeCapBits);
+        Assert.Equal(1, run.State.DamageInfiniteTurn);
+    }
+
+    [Fact]
+    public void PayLife_negative_amount_does_nothing()
+    {
+        var run = Setup(1);
+        var card = C("gain5") with { Id = "neg_pay", OnPlay = new() { new EffectDef(EffectKind.PayLife, -50, TargetRule.Self) } };
+        run.State.Hand.Add(card);
+        var events = run.Play(0);
+        Assert.Equal((Num)20, run.State.Life);
+        Assert.Empty(events.OfType<LifeChanged>());
+    }
+
+    [Fact]
+    public void Own_Entered_trigger_fires_for_itself()
+    {
+        var run = Setup(1);
+        var events = PlayCard(run, "greeter");
+        var uid = run.State.Board[0].Uid;
+        Assert.Contains(events, e => e is TriggerFired { On: EventKind.Entered } t && t.SourceUid == uid);
+        Assert.Equal((Num)21, run.State.Life);
     }
 
     // ---- Task 3 review follow-ups -------------------------------------------------------

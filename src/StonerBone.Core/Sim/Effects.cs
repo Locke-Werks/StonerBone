@@ -41,7 +41,8 @@ public sealed partial class Resolver
         var a = (fx.AmountFromEvent ? eventAmount : fx.Amount) + src.Bonus;
         if (_pendingDoubles > 0)
         {
-            a = new Num(a.Value << _pendingDoubles);
+            // Any shift past the ceiling trips it anyway; bounding it keeps a runaway count from allocating gigabits.
+            a = new Num(a.Value << Math.Min(_pendingDoubles, (int)MagnitudeCapBits + 1));
             _pendingDoubles = 0;
         }
         return a;
@@ -58,7 +59,7 @@ public sealed partial class Resolver
                 _s.Life += a;
                 _lifeChanged = true;
                 Credit(_s.LifeByCard, src, a);
-                if (Emit(new LifeChanged(Seq(), src.Uid, a, _s.Life))) Fan(EventKind.LifeGained, a);
+                if (Emit(new LifeChanged(Seq(), src.Uid, a, _s.Life)) && !TooBig(_s.Life)) Fan(EventKind.LifeGained, a);
                 return;
             }
             case EffectKind.DealDamage:
@@ -68,12 +69,13 @@ public sealed partial class Resolver
                 _s.Damage += a;
                 _damageChanged = true;
                 Credit(_s.DamageByCard, src, a);
-                if (Emit(new DamageDone(Seq(), src.Uid, a, _s.Damage))) Fan(EventKind.DamageDealt, a);
+                if (Emit(new DamageDone(Seq(), src.Uid, a, _s.Damage)) && !TooBig(_s.Damage)) Fan(EventKind.DamageDealt, a);
                 return;
             }
             case EffectKind.PayLife:
             {
                 var a = Amount(src, fx, eventAmount);
+                if (a < 0) a = 0; // a negative payment is not a gain
                 var after = _s.Life - a;
                 if (after < 1) after = 1; // life never drops below 1
                 var delta = after - _s.Life;
@@ -130,7 +132,11 @@ public sealed partial class Resolver
             case EffectKind.GrowSelf:
             {
                 var a = Amount(src, fx, eventAmount);
-                foreach (var p in Targeting.Permanents(fx.Target, src, _s, _rng)) p.Bonus += a;
+                foreach (var p in Targeting.Permanents(fx.Target, src, _s, _rng))
+                {
+                    p.Bonus += a;
+                    if (TooBig(p.Bonus)) return;
+                }
                 return;
             }
         }
