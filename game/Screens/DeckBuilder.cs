@@ -550,6 +550,7 @@ public partial class DeckBuilder : Control
         while (slug.Contains("--")) slug = slug.Replace("--", "-");
         if (slug.Length == 0) slug = "deck";
         if (slug.Length > 40) slug = slug[..40].Trim('-');
+        if (!SaveStore.IsValidId(slug)) slug = "deck-" + slug; // Con, Aux, Com1 and the like
         var id = slug;
         for (var i = 2; _decks.Any(d => d.Id == id); i++) id = $"{slug}-{i}";
         return id;
