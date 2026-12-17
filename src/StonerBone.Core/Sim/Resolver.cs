@@ -70,6 +70,9 @@ public sealed partial class Resolver
     private readonly List<(Permanent P, TriggerDef T)>[] _byKind;
     private readonly int _cap;
 
+    /// <summary>The board's Engines in board order, kept so targeting never rescans the whole board.</summary>
+    private readonly List<Permanent> _engines = new();
+
     private Slot[] _ring = new Slot[1024];
     private int _head, _count;
 
@@ -233,6 +236,7 @@ public sealed partial class Resolver
 
     private void Index(Permanent p)
     {
+        if (p.Def.Type == CardType.Engine) _engines.Add(p);
         foreach (var t in p.Def.Triggers) _byKind[(int)t.On].Add((p, t));
     }
 

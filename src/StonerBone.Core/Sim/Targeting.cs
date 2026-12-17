@@ -6,7 +6,11 @@ namespace StonerBone.Core.Sim;
 public static class Targeting
 {
     /// <summary>Permanents an effect lands on. Dummy and None select no permanent.</summary>
-    public static IReadOnlyList<Permanent> Permanents(TargetRule rule, Permanent source, RunState s, Rng rng)
+    public static IReadOnlyList<Permanent> Permanents(TargetRule rule, Permanent source, RunState s, Rng rng) =>
+        Permanents(rule, source, Engines(s), rng);
+
+    /// <param name="engines">The board's Engines in board order.</param>
+    public static IReadOnlyList<Permanent> Permanents(TargetRule rule, Permanent source, IReadOnlyList<Permanent> engines, Rng rng)
     {
         switch (rule)
         {
@@ -15,18 +19,17 @@ public static class Targeting
             case TargetRule.LargestEngine:
             {
                 Permanent? best = null;
-                foreach (var p in s.Board)
-                    if (p.Def.Type == CardType.Engine && (best is null || p.Bonus > best.Bonus))
+                foreach (var p in engines)
+                    if (best is null || p.Bonus > best.Bonus)
                         best = p; // ties keep the earliest in board order
                 return best is null ? Array.Empty<Permanent>() : new[] { best };
             }
             case TargetRule.RandomEngine:
             {
-                var engines = Engines(s);
                 return engines.Count == 0 ? Array.Empty<Permanent>() : new[] { engines[rng.Next(engines.Count)] };
             }
             case TargetRule.EachEngine:
-                return Engines(s);
+                return engines.ToArray(); // a snapshot: GrowSelf must not see Engines added mid-loop
             default:
                 return Array.Empty<Permanent>();
         }

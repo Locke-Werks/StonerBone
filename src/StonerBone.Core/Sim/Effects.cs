@@ -8,6 +8,9 @@ public sealed partial class Resolver
     /// <summary>Upper bound on tokens one effect can create, so a huge amount cannot flood the board.</summary>
     public const int MaxTokensPerEffect = 1000;
 
+    /// <summary>A CreateToken that would push the board past this many permanents creates nothing.</summary>
+    public const int MaxBoardForTokens = 512;
+
     private void EnterPlayed(CardDef card)
     {
         var p = new Permanent { Uid = _s.NextUid++, Def = card };
@@ -121,6 +124,7 @@ public sealed partial class Resolver
             {
                 if (fx.TokenId is null || !_s.TokenDefs.TryGetValue(fx.TokenId, out var def)) return;
                 var n = ToCount(Amount(src, fx, eventAmount), MaxTokensPerEffect);
+                if (_s.Board.Count + n > MaxBoardForTokens) return;
                 for (var i = 0; i < n && !_capped; i++)
                 {
                     var t = new Permanent { Uid = _s.NextUid++, Def = def };
@@ -132,7 +136,7 @@ public sealed partial class Resolver
             case EffectKind.GrowSelf:
             {
                 var a = Amount(src, fx, eventAmount);
-                foreach (var p in Targeting.Permanents(fx.Target, src, _s, _rng))
+                foreach (var p in Targeting.Permanents(fx.Target, src, _engines, _rng))
                 {
                     p.Bonus += a;
                     if (TooBig(p.Bonus)) return;

@@ -199,4 +199,41 @@ public class ResolverTests
         run.Play(0);
         Assert.Equal(int.MaxValue, run.State.Charge);
     }
+
+    [Fact]
+    public void Token_creation_that_would_pass_512_permanents_creates_nothing()
+    {
+        var pool = CardPool.LoadFromJson("""
+            [{"id":"spawn","name":"Spawn","type":"Spark","cost":0,
+              "onPlay":[{"kind":"CreateToken","amount":100,"target":"Self","tokenId":"spawn"}]}]
+            """);
+        var spawn = pool.ById["spawn"];
+        var run = Setup(3);
+        run.State.TokenDefs["spawn"] = spawn;
+        for (var i = 0; i < 5; i++)
+        {
+            run.State.Hand.Add(spawn);
+            run.Play(run.State.Hand.Count - 1);
+        }
+        Assert.Equal(500, run.State.Board.Count);
+
+        run.State.Hand.Add(spawn);
+        var events = run.Play(run.State.Hand.Count - 1);
+        Assert.Equal(500, run.State.Board.Count);
+        Assert.DoesNotContain(events, e => e is CardEntered);
+    }
+
+    [Fact]
+    public void Random_engine_targeting_skips_non_engines()
+    {
+        var run = Setup(5, "gain5", "conduit");
+        var grow = CardPool.LoadFromJson("""
+            [{"id":"g","name":"G","type":"Spark","cost":0,
+              "onPlay":[{"kind":"GrowSelf","amount":3,"target":"RandomEngine"}]}]
+            """).ById["g"];
+        run.State.Hand.Add(grow);
+        run.Play(0);
+        var conduit = run.State.Board.Single(p => p.Def.Id == "conduit");
+        Assert.Equal((Num)3, conduit.Bonus);
+    }
 }
