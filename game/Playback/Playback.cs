@@ -14,7 +14,7 @@ namespace StonerBone.Game.Playback;
 /// <summary>
 /// Animates a resolved event stream: the source card pulses, "+N" rises from it, the HUD counters
 /// climb toward their new values, the chain counter counts triggers, and the screen shakes with
-/// log10 of the damage. A CapReached step gets its own moment: flash, a big ∞, held ~1.5 s at 1x.
+/// log10 of the damage. A cap that made a stat infinite gets its own moment, once per stat per run: flash, a big ∞, held ~1.5 s at 1x.
 ///
 /// Pacing: one beat every 120 ms at 1x and 15 ms at Fast. The first DetailLimit steps get a beat
 /// each. A long tail is folded so the whole cascade fits in roughly 22 s at 1x and 8 s at Fast;
@@ -191,9 +191,13 @@ public partial class CascadePlayback : Control, IPlaybackSink
             return;
         }
 
+        // Built here on the main thread: permanents from earlier plays are not in this stream.
+        var known = new Dictionary<int, string>(finalState.Board.Count);
+        foreach (var perm in finalState.Board) known[perm.Uid] = perm.Def.Id;
+
         if (events.Count <= SyncLimit)
         {
-            _p = Prepare(events);
+            _p = Prepare(events, known);
             Begin();
         }
         else
@@ -201,7 +205,7 @@ public partial class CascadePlayback : Control, IPlaybackSink
             _ticker.Text = "Resolving...";
             _ticker.Modulate = Colors.White;
             _ticker.Visible = true;
-            _prep = Task.Run(() => Prepare(events));
+            _prep = Task.Run(() => Prepare(events, known));
         }
     }
 
@@ -223,10 +227,10 @@ public partial class CascadePlayback : Control, IPlaybackSink
         public double Ms;
     }
 
-    private static Prepared Prepare(IReadOnlyList<SimEvent> events)
+    private static Prepared Prepare(IReadOnlyList<SimEvent> events, IReadOnlyDictionary<int, string> known)
     {
         var sw = Stopwatch.StartNew();
-        var p = new Prepared { Steps = PlaybackBatcher.Batch(events, DetailLimit) };
+        var p = new Prepared { Steps = PlaybackBatcher.Batch(events, DetailLimit, known) };
         p.Chain = new long[p.Steps.Count];
         var e = 0;
         long chain = 0;
@@ -239,7 +243,7 @@ public partial class CascadePlayback : Control, IPlaybackSink
                     case TriggerFired: chain++; break;
                     case LifeChanged l when !p.LifeSeen: p.LifeSeen = true; p.LifeStart = l.NewLife - l.Delta; break;
                     case DamageDone d when !p.DamageSeen: p.DamageSeen = true; p.DamageStart = d.NewTotal - d.Amount; break;
-                    case CapReached c: p.CapDamage = c.DamageInfinite; p.CapLife = c.LifeInfinite; break;
+                    case CapReached c: p.CapDamage |= c.DamageInfinite; p.CapLife |= c.LifeInfinite; break;
                 }
             }
             p.Chain[i] = chain;
@@ -512,12 +516,10 @@ public partial class CascadePlayback : Control, IPlaybackSink
         _chain = _p!.Chain[_index - 1];
         _capHold = _speed == PlaybackSpeed.Normal ? NormalCapHold : FastCapHold;
         _capAge = 0;
-        // The cap event flags only the stats that moved in the capped resolution; a stat that went
-        // infinite earlier this same turn belongs in the moment too.
-        var s = _final!;
-        var dmg = _p.CapDamage || s.DamageInfiniteTurn == s.Turn;
-        var life = _p.CapLife || s.LifeInfiniteTurn == s.Turn;
-        var what = dmg && life ? "Damage and life" : dmg ? "Damage" : life ? "Life" : "It";
+        // A cap step exists only when a stat became infinite in this stream, once per stat per run.
+        var dmg = _p.CapDamage;
+        var life = _p.CapLife;
+        var what = dmg && life ? "Damage and life" : dmg ? "Damage" : "Life";
         _infSub.Text = $"{what} went infinite";
         _ticker.Text = "INFINITE";
         _floats.StopAll(); // the moment gets a clean stage
