@@ -9,6 +9,12 @@ env:
   # Pinned: a Forge release cannot change what this job produces unless bumped here.
   FORGE_VERSION: v0.4.1
   GODOT_DIR: C:\godot
+  # Godot's export runs dotnet publish, which leaves a VBCSCompiler server (and MSBuild nodes)
+  # running with the editor's stdout handle inherited. The console exe waits for that pipe to
+  # close, so the export writes the exe and then never exits. No shared compiler, no reused nodes.
+  UseSharedCompilation: 'false'
+  MSBUILDDISABLENODEREUSE: '1'
+  DOTNET_CLI_USE_MSBUILD_SERVER: '0'
 
 jobs:
   release:
