@@ -41,6 +41,8 @@ public sealed class CardPool
             foreach (var el in doc.RootElement.EnumerateArray())
             {
                 var label = DescribeCard(el, index++);
+                if (el.ValueKind == JsonValueKind.Object && !el.TryGetProperty("type", out _))
+                    throw new InvalidDataException($"Card '{label}' has no type.");
                 CardDef? card;
                 try { card = el.Deserialize<CardDef>(JsonOptions); }
                 catch (JsonException e) { throw new InvalidDataException($"Card '{label}': {e.Message}", e); }
@@ -49,6 +51,10 @@ public sealed class CardPool
 
                 if (string.IsNullOrWhiteSpace(card.Id))
                     throw new InvalidDataException($"Card '{label}' has no id.");
+                if (card.Cost < 0)
+                    throw new InvalidDataException($"Card '{card.Id}' has negative cost {card.Cost}.");
+                if (card.Type != CardType.Well && card.WellCharge != 0)
+                    throw new InvalidDataException($"Card '{card.Id}' is not a Well but has WellCharge {card.WellCharge}.");
                 if (card.Type == CardType.Well && card.WellCharge <= 0)
                     throw new InvalidDataException($"Card '{card.Id}' is a Well with non-positive WellCharge.");
                 if (!byId.TryAdd(card.Id, card))

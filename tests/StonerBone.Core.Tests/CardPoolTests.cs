@@ -40,7 +40,31 @@ public class CardPoolTests
     {
         var json = """[{"id":"a","name":"A","type":"Spark","cost":1},{"id":"a","name":"B","type":"Spark","cost":1}]""";
         var ex = Assert.Throws<InvalidDataException>(() => CardPool.LoadFromJson(json));
-        Assert.Contains("a", ex.Message);
+        Assert.Contains("'a'", ex.Message);
+    }
+
+    [Fact]
+    public void Missing_type_throws_naming_the_card()
+    {
+        var json = """[{"id":"no_type","name":"X","cost":1}]""";
+        var ex = Assert.Throws<InvalidDataException>(() => CardPool.LoadFromJson(json));
+        Assert.Contains("'no_type'", ex.Message);
+    }
+
+    [Fact]
+    public void Negative_cost_throws_naming_the_card()
+    {
+        var json = """[{"id":"neg_cost","name":"X","type":"Spark","cost":-1}]""";
+        var ex = Assert.Throws<InvalidDataException>(() => CardPool.LoadFromJson(json));
+        Assert.Contains("'neg_cost'", ex.Message);
+    }
+
+    [Fact]
+    public void Non_well_with_WellCharge_throws_naming_the_card()
+    {
+        var json = """[{"id":"odd_spark","name":"X","type":"Spark","cost":1,"wellCharge":2}]""";
+        var ex = Assert.Throws<InvalidDataException>(() => CardPool.LoadFromJson(json));
+        Assert.Contains("'odd_spark'", ex.Message);
     }
 
     [Fact]
@@ -57,7 +81,7 @@ public class CardPoolTests
     {
         var json = """[{"id":"w","name":"W","type":"Well","cost":0,"wellCharge":0}]""";
         var ex = Assert.Throws<InvalidDataException>(() => CardPool.LoadFromJson(json));
-        Assert.Contains("w", ex.Message);
+        Assert.Contains("'w'", ex.Message);
     }
 
     [Fact]
