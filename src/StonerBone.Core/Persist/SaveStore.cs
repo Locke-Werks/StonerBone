@@ -26,8 +26,11 @@ public sealed class SaveStore
 
     public void DeleteDeck(string deckId)
     {
-        File.Delete(Path.Combine(DecksDir, SafeName(deckId) + ".json"));
-        File.Delete(Path.Combine(RunsDir, SafeName(deckId) + ".json"));
+        var path = Path.Combine(DecksDir, SafeName(deckId) + ".json");
+        if (!File.Exists(path)) return;
+        var trash = Path.Combine(DecksDir, ".trash");
+        Directory.CreateDirectory(trash);
+        File.Move(path, Path.Combine(trash, $"{SafeName(deckId)}.{DateTime.UtcNow.Ticks}.json"));
     }
 
     /// <summary>
@@ -45,7 +48,7 @@ public sealed class SaveStore
             var file = Path.GetFileName(path);
             Deck? deck;
             try { deck = JsonSerializer.Deserialize<Deck>(File.ReadAllText(path), Json); }
-            catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+            catch (Exception e)
             {
                 warnings.Add($"Skipped deck file '{file}': {e.Message}");
                 continue;
@@ -59,7 +62,8 @@ public sealed class SaveStore
             var counts = new Dictionary<string, int>();
             foreach (var (id, count) in deck.Counts)
             {
-                if (pool.ById.ContainsKey(id)) counts[id] = count;
+                if (count <= 0) warnings.Add($"Deck '{deck.Name}': dropped '{id}' with count {count}.");
+                else if (pool.ById.ContainsKey(id)) counts[id] = count;
                 else warnings.Add($"Deck '{deck.Name}': dropped unknown card '{id}'.");
             }
             var priorities = (deck.Priorities ?? new())
@@ -72,21 +76,38 @@ public sealed class SaveStore
 
     public void AppendRun(RunLog log)
     {
-        var runs = LoadRuns(log.Result.DeckId).ToList();
+        var path = Path.Combine(RunsDir, SafeName(log.Result.DeckId) + ".json");
+        List<RunLog> runs;
+        try { runs = ReadRuns(path); }
+        catch (JsonException)
+        {
+            // Never overwrite history we could not read: keep it beside the new file.
+            File.Move(path, path + ".bad-" + DateTime.UtcNow.Ticks);
+            runs = new List<RunLog>();
+        }
         runs.Add(log);
-        WriteAtomic(Path.Combine(RunsDir, SafeName(log.Result.DeckId) + ".json"), JsonSerializer.Serialize(runs, Json));
+        WriteAtomic(path, JsonSerializer.Serialize(runs, Json));
     }
 
     /// <summary>All logged runs for a deck, oldest first. An unreadable file yields no runs.</summary>
     public IReadOnlyList<RunLog> LoadRuns(string deckId)
     {
         var path = Path.Combine(RunsDir, SafeName(deckId) + ".json");
-        if (!File.Exists(path)) return new List<RunLog>();
-        try { return JsonSerializer.Deserialize<List<RunLog>>(File.ReadAllText(path), Json) ?? new List<RunLog>(); }
+        try { return ReadRuns(path); }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
             return new List<RunLog>();
         }
+    }
+
+    // Strict: a missing file is empty, an unparseable one throws JsonException, I/O errors propagate.
+    private static List<RunLog> ReadRuns(string path)
+    {
+        if (!File.Exists(path)) return new List<RunLog>();
+        var runs = JsonSerializer.Deserialize<List<RunLog>>(File.ReadAllText(path), Json)
+            ?? throw new JsonException("Run file is null.");
+        if (runs.Any(r => r is null || r.Result is null)) throw new JsonException("Run file holds an empty run.");
+        return runs;
     }
 
     public RunResult? Best(string deckId, Func<RunResult, StatResult> stat) =>
@@ -108,9 +129,17 @@ public sealed class SaveStore
         }
     }
 
+    private static readonly HashSet<string> Reserved = new()
+    {
+        "CON", "PRN", "AUX", "NUL", "COM0", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT0", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    };
+
     private static string SafeName(string id)
     {
-        if (string.IsNullOrWhiteSpace(id) || id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || id.Contains(".."))
+        if (string.IsNullOrWhiteSpace(id) || id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || id.Contains("..")
+            || id.EndsWith('.') || id.EndsWith(' ') || id.StartsWith('.')
+            || Reserved.Contains(id.Split('.')[0].Trim().ToUpperInvariant()))
             throw new ArgumentException($"'{id}' cannot be used as a file name.", nameof(id));
         return id;
     }

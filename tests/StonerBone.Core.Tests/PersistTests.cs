@@ -136,6 +136,60 @@ public sealed class PersistTests : IDisposable
     }
 
     [Fact]
+    public void AppendRun_on_corrupt_file_keeps_bad_copy_and_new_run()
+    {
+        var store = new SaveStore(_root);
+        Directory.CreateDirectory(Path.Combine(_root, "runs"));
+        File.WriteAllText(Path.Combine(_root, "runs", "d1.json"), "[ broken");
+
+        store.AppendRun(MakeLog("d1", new StatResult(5, null), new StatResult(1, null)));
+
+        Assert.Single(store.LoadRuns("d1"));
+        var bad = Assert.Single(Directory.GetFiles(Path.Combine(_root, "runs"), "d1.json.bad-*"));
+        Assert.Equal("[ broken", File.ReadAllText(bad));
+    }
+
+    [Fact]
+    public void DeleteDeck_moves_to_trash_and_keeps_runs()
+    {
+        var store = new SaveStore(_root);
+        store.SaveDeck(MakeDeck("d1"));
+        store.AppendRun(MakeLog("d1", new StatResult(5, null), new StatResult(1, null)));
+
+        store.DeleteDeck("d1");
+
+        Assert.Empty(store.LoadDecks(Pool).Decks);
+        Assert.Single(Directory.GetFiles(Path.Combine(_root, "decks", ".trash")));
+        Assert.Single(store.LoadRuns("d1"));
+    }
+
+    [Fact]
+    public void Non_positive_counts_dropped_on_load()
+    {
+        var store = new SaveStore(_root);
+        var deck = MakeDeck();
+        deck.Counts["spark"] = 0;
+        deck.Counts["relic"] = -2;
+        store.SaveDeck(deck);
+
+        var d = Assert.Single(store.LoadDecks(Pool).Decks);
+
+        Assert.Equal(new[] { "well" }, d.Counts.Keys.ToArray());
+    }
+
+    [Theory]
+    [InlineData("CON")]
+    [InlineData("nul")]
+    [InlineData("com1.txt")]
+    [InlineData("name.")]
+    [InlineData("name ")]
+    public void Unsafe_deck_ids_rejected(string id)
+    {
+        var store = new SaveStore(_root);
+        Assert.Throws<ArgumentException>(() => store.SaveDeck(MakeDeck(id)));
+    }
+
+    [Fact]
     public void Save_leaves_no_temp_files_and_overwrites()
     {
         var store = new SaveStore(_root);
