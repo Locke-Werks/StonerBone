@@ -1,0 +1,154 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+env:
+  GODOT_VERSION: 4.7.2
+  # Pinned: a Forge release cannot change what this job produces unless bumped here.
+  FORGE_VERSION: v0.4.1
+  GODOT_DIR: C:\godot
+
+jobs:
+  release:
+    runs-on: windows-latest
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Core tests
+        run: dotnet test tests/StonerBone.Core.Tests -c Release
+
+      - name: Install Godot and export templates
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "$env:GODOT_VERSION-stable"
+          New-Item -ItemType Directory -Force -Path dl | Out-Null
+          gh release download $tag --repo godotengine/godot --dir dl `
+            --pattern "Godot_v$tag`_mono_win64.zip" `
+            --pattern "Godot_v$tag`_mono_export_templates.tpz"
+          Expand-Archive "dl/Godot_v$tag`_mono_win64.zip" -DestinationPath dl/godot
+          New-Item -ItemType Directory -Force -Path $env:GODOT_DIR | Out-Null
+          Copy-Item "dl/godot/Godot_v$tag`_mono_win64/*" $env:GODOT_DIR -Recurse
+          $tpl = Join-Path $env:APPDATA "Godot/export_templates/$env:GODOT_VERSION.stable.mono"
+          New-Item -ItemType Directory -Force -Path $tpl | Out-Null
+          Copy-Item "dl/Godot_v$tag`_mono_export_templates.tpz" dl/templates.zip
+          Expand-Archive dl/templates.zip -DestinationPath dl/tpl
+          Copy-Item dl/tpl/templates/version.txt, dl/tpl/templates/windows_release_x86_64*.exe $tpl
+
+      # The committed nuget.config names the developer machine's Godot path.
+      # Point the local source at this runner's copy instead.
+      - name: Write nuget.config
+        shell: pwsh
+        run: |
+          $src = Join-Path $env:GODOT_DIR 'GodotSharp\Tools\nupkgs'
+          @"
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration>
+            <packageSources>
+              <add key="godot-local" value="$src" />
+            </packageSources>
+          </configuration>
+          "@ | Set-Content game/nuget.config -Encoding utf8
+
+      - name: Stamp version from tag
+        shell: pwsh
+        run: |
+          $v = '${{ github.ref_name }}'.TrimStart('v')
+          $v4 = "$v.0"
+          (Get-Content installer/installer.toml) -replace '^version\s*=.*$', "version      = `"$v`"" |
+            Set-Content installer/installer.toml
+          (Get-Content game/export_presets.cfg) `
+            -replace '^application/file_version=.*$', "application/file_version=`"$v4`"" `
+            -replace '^application/product_version=.*$', "application/product_version=`"$v4`"" |
+            Set-Content game/export_presets.cfg
+
+      - name: Export
+        shell: pwsh
+        run: |
+          $godot = Join-Path $env:GODOT_DIR "Godot_v$env:GODOT_VERSION-stable_mono_win64_console.exe"
+          New-Item -ItemType Directory -Force -Path build/stage | Out-Null
+          & $godot --headless --path game --import
+          & $godot --headless --path game --export-release "Windows Desktop" ../build/stage/StonerBone.exe
+          if ($LASTEXITCODE -ne 0) { throw "export exited $LASTEXITCODE" }
+          if (-not (Test-Path build/stage/StonerBone.exe)) { throw "no exe exported" }
+          Get-ChildItem build/stage
+
+      # Sign the payload before forging: Forge extracts it verbatim.
+      - name: Sign the payload
+        uses: azure/trusted-signing-action@v0
+        with:
+          azure-tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          azure-client-id: ${{ vars.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: https://eus.codesigning.azure.net
+          trusted-signing-account-name: specterpoint
+          certificate-profile-name: specterpoint
+          files-folder: build/stage
+          files-folder-filter: exe,dll
+          files-folder-recurse: true
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Fetch Forge
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download $env:FORGE_VERSION --repo Locke-Werks/Forge --pattern '*.exe' --dir tools
+          foreach ($f in 'tools/lwforge.exe', 'tools/lwstub.exe', 'build/stage/StonerBone.exe') {
+            $sig = Get-AuthenticodeSignature $f
+            "$f : $($sig.Status)"
+            if ($sig.Status -ne 'Valid') { throw "$f is $($sig.Status)" }
+          }
+
+      - name: Forge the installer
+        shell: pwsh
+        run: |
+          $v = '${{ github.ref_name }}'.TrimStart('v')
+          ./tools/lwforge.exe build --config installer/installer.toml --payload build/stage `
+            --stub tools/lwstub.exe --out "dist/StonerBone-Setup-$v.exe"
+          if ($LASTEXITCODE -ne 0) { throw "lwforge exited $LASTEXITCODE" }
+
+      - name: Sign the installer
+        uses: azure/trusted-signing-action@v0
+        with:
+          azure-tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          azure-client-id: ${{ vars.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: https://eus.codesigning.azure.net
+          trusted-signing-account-name: specterpoint
+          certificate-profile-name: specterpoint
+          files-folder: dist
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Verify
+        shell: pwsh
+        run: |
+          $f = Get-ChildItem dist/StonerBone-Setup-*.exe | Select-Object -First 1
+          $sig = Get-AuthenticodeSignature $f.FullName
+          "installer: $($sig.Status)  $($sig.SignerCertificate.Subject)"
+          if ($sig.Status -ne 'Valid') { throw "installer is $($sig.Status)" }
+          ./tools/lwforge.exe inspect $f.FullName
+          if ($LASTEXITCODE -ne 0) { throw "the signed installer cannot read its own container" }
+
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" (Get-ChildItem dist/*.exe).FullName `
+            --repo "${{ github.repository }}" --title "StonerBone ${{ github.ref_name }}"

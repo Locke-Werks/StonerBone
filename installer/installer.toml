@@ -1,0 +1,34 @@
+# Forge installer config for StonerBone. Keys per Forge docs/config-schema.md.
+# Paths are relative to this file. The release workflow rewrites
+# product.version from the tag before forging.
+
+[product]
+name         = "StonerBone"
+version      = "0.1.0"
+publisher    = "Locke Werks"
+description  = "A solitaire card game of prompt-free trigger cascades."
+copyright    = "Copyright (c) 2026 Locke Werks"
+icon         = "../assets/stonerbone.ico"
+# Stable across versions: upgrade detection keys off it.
+upgrade_code = "edf09622-bedd-42f8-bc59-415d81145a6f"
+aumid        = "LockeWerks.StonerBone"
+
+# Per-user: nothing here needs administrator rights, so no UAC prompt.
+[install]
+scope     = "user"
+dir       = "{LocalPrograms}\\StonerBone"
+elevation = "on-demand"
+
+[[preflight]]
+type = "os_build"
+min  = 19041
+fail = "Windows 10 version 2004 or later is required."
+
+[[actions]]
+type   = "shortcut"
+target = "{InstallDir}\\StonerBone.exe"
+where  = "programs"
+name   = "StonerBone"
+
+[[actions]]
+type = "arp"
