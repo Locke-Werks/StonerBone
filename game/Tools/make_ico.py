@@ -44,6 +44,10 @@ def main() -> None:
         base.save(preview / "icon_1024_rounded.png")
     out.parent.mkdir(parents=True, exist_ok=True)
     frames[-1].save(out, format="ICO", sizes=[(s, s) for s in SIZES], append_images=frames[:-1], bitmap_format="bmp")
+    # Godot can only reference files inside the project, so the export icon is a
+    # copy. Write both here so they cannot drift apart.
+    game_copy = Path(__file__).resolve().parent.parent / "icon.ico"
+    game_copy.write_bytes(out.read_bytes())
 
 
 if __name__ == "__main__":

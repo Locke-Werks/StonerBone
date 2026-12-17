@@ -36,34 +36,29 @@ jobs:
           gh release download $tag --repo godotengine/godot --dir dl `
             --pattern "Godot_v$tag`_mono_win64.zip" `
             --pattern "Godot_v$tag`_mono_export_templates.tpz"
+          # The zip holds one top folder, Godot_v<tag>_mono_win64\, with the
+          # editor exes and GodotSharp\. Locate it rather than assume.
           Expand-Archive "dl/Godot_v$tag`_mono_win64.zip" -DestinationPath dl/godot
+          $console = Get-ChildItem dl/godot -Recurse -Filter "Godot_v$tag`_mono_win64_console.exe" | Select-Object -First 1
+          if (-not $console) { throw "console editor exe not found in the Godot zip" }
           New-Item -ItemType Directory -Force -Path $env:GODOT_DIR | Out-Null
-          Copy-Item "dl/godot/Godot_v$tag`_mono_win64/*" $env:GODOT_DIR -Recurse
+          Copy-Item "$($console.DirectoryName)/*" $env:GODOT_DIR -Recurse
+          # The .tpz is a zip with every file under templates/.
           $tpl = Join-Path $env:APPDATA "Godot/export_templates/$env:GODOT_VERSION.stable.mono"
           New-Item -ItemType Directory -Force -Path $tpl | Out-Null
           Copy-Item "dl/Godot_v$tag`_mono_export_templates.tpz" dl/templates.zip
           Expand-Archive dl/templates.zip -DestinationPath dl/tpl
           Copy-Item dl/tpl/templates/version.txt, dl/tpl/templates/windows_release_x86_64*.exe $tpl
-
-      # The committed nuget.config names the developer machine's Godot path.
-      # Point the local source at this runner's copy instead.
-      - name: Write nuget.config
-        shell: pwsh
-        run: |
-          $src = Join-Path $env:GODOT_DIR 'GodotSharp\Tools\nupkgs'
-          @"
-          <?xml version="1.0" encoding="utf-8"?>
-          <configuration>
-            <packageSources>
-              <add key="godot-local" value="$src" />
-            </packageSources>
-          </configuration>
-          "@ | Set-Content game/nuget.config -Encoding utf8
+          $want = "$env:GODOT_VERSION.stable.mono"
+          if ((Get-Content "$tpl/version.txt" -Raw).Trim() -ne $want) { throw "templates are not $want" }
+          if (-not (Test-Path "$tpl/windows_release_x86_64.exe")) { throw "windows release template missing" }
 
       - name: Stamp version from tag
         shell: pwsh
         run: |
-          $v = '${{ github.ref_name }}'.TrimStart('v')
+          $tag = '${{ github.ref_name }}'
+          if ($tag -notmatch '^v(\d+)\.(\d+)\.(\d+)$') { throw "tag $tag is not vMAJOR.MINOR.PATCH" }
+          $v = $tag.Substring(1)
           $v4 = "$v.0"
           (Get-Content installer/installer.toml) -replace '^version\s*=.*$', "version      = `"$v`"" |
             Set-Content installer/installer.toml
@@ -71,6 +66,15 @@ jobs:
             -replace '^application/file_version=.*$', "application/file_version=`"$v4`"" `
             -replace '^application/product_version=.*$', "application/product_version=`"$v4`"" |
             Set-Content game/export_presets.cfg
+          if (-not (Select-String installer/installer.toml -SimpleMatch "version      = `"$v`"")) { throw "installer version not stamped" }
+          foreach ($k in 'file_version', 'product_version') {
+            if (-not (Select-String game/export_presets.cfg -SimpleMatch "application/$k=`"$v4`"")) { throw "$k not stamped" }
+          }
+
+      # Build first so a compile error fails here with a readable message,
+      # instead of an export that exits 0 holding no C# assemblies.
+      - name: Build game
+        run: dotnet build game/StonerBone.Game.csproj -c ExportRelease
 
       - name: Export
         shell: pwsh
@@ -78,9 +82,16 @@ jobs:
           $godot = Join-Path $env:GODOT_DIR "Godot_v$env:GODOT_VERSION-stable_mono_win64_console.exe"
           New-Item -ItemType Directory -Force -Path build/stage | Out-Null
           & $godot --headless --path game --import
-          & $godot --headless --path game --export-release "Windows Desktop" ../build/stage/StonerBone.exe
+          if ($LASTEXITCODE -ne 0) { throw "import exited $LASTEXITCODE" }
+          & $godot --headless --path game --export-release "Windows Desktop" ../build/stage/StonerBone.exe 2>&1 | Tee-Object build/export.log
           if ($LASTEXITCODE -ne 0) { throw "export exited $LASTEXITCODE" }
+          if (Select-String build/export.log -SimpleMatch 'no solution file') { throw "export ran without the C# solution" }
           if (-not (Test-Path build/stage/StonerBone.exe)) { throw "no exe exported" }
+          # The pck (and the .NET build outputs inside it) is embedded in the exe.
+          $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path build/stage/StonerBone.exe)))
+          foreach ($dll in 'StonerBone.Game.dll', 'StonerBone.Core.dll') {
+            if (-not $text.Contains($dll)) { throw "exported exe does not contain $dll" }
+          }
           Get-ChildItem build/stage
 
       # Sign the payload before forging: Forge extracts it verbatim.
