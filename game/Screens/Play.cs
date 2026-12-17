@@ -606,7 +606,7 @@ public partial class Play : Control
         double maxBusy = 0, maxAll = 0, sumBusy = 0;
         long busyFrames = 0;
         string maxNote = "";
-        bool midShot = false, capShot = false;
+        bool midShot = false, capShot = false, hudShot = false;
         var capFrames = 0;
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var skipNext = true;
@@ -614,7 +614,7 @@ public partial class Play : Control
         var lastPause = GC.GetTotalPauseDuration().TotalMilliseconds;
         double maxTick = 0, maxPlayCall = 0, maxGc = 0;
 
-        for (var attempt = 0; attempt < 12 && !capShot; attempt++)
+        for (var attempt = 0; attempt < 12 && (!capShot || !hudShot); attempt++)
         {
             Start(deck);
             skipNext = true;
@@ -657,6 +657,16 @@ public partial class Play : Control
                     capShot = true;
                     skipNext = true;
                 }
+            }
+            // The HUD shows the final values once the last stream lands, which is also when results open.
+            if (!hudShot && _hud.DamageLabel.Text.Contains('\u221e') && _hud.LifeLabel.Text.Contains('\u221e'))
+            {
+                await Frames(2);
+                var menu = _hud.MenuButton.GetGlobalRect();
+                var view = GetViewportRect();
+                GD.Print($"[cascade] both stats infinite: '{_hud.LifeLabel.Text}' '{_hud.DamageLabel.Text}', menu {menu}, viewport {view.Size}, menu fully visible = {view.Encloses(menu)}");
+                Shot("hud-both-infinite.png");
+                hudShot = true;
             }
             GD.Print($"[cascade] attempt {attempt} over: damage {Hud.Stat(_run!.State.Damage, _run.State.DamageInfiniteTurn)}, life {Hud.Stat(_run.State.Life, _run.State.LifeInfiniteTurn)}");
         }

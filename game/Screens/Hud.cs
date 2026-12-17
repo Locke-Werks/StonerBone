@@ -17,6 +17,9 @@ public partial class Hud : PanelContainer
     private Label _turn = null!, _charge = null!, _life = null!, _damage = null!, _chain = null!;
     private Button _auto = null!, _endTurn = null!, _menu = null!;
     private readonly Button[] _speeds = new Button[3];
+    private Control _statsBox = null!;
+    private HBoxContainer _stats = null!;
+    private static readonly int[] FontSteps = { 34, 30, 26, 22, 18 };
 
     public Button EndTurnButton => _endTurn;
     public Button AutoButton => _auto;
@@ -34,13 +37,22 @@ public partial class Hud : PanelContainer
         row.AddThemeConstantOverride("separation", 18);
         AddChild(row);
 
-        _turn = Stat(row, new Color("f4f5fa"));
-        _charge = Stat(row, new Color("7fd8ff"));
-        _life = Stat(row, new Color("8ef0a0"));
-        _damage = Stat(row, new Color("ff8f7a"));
-        _chain = Stat(row, new Color("f5d76e"));
+        // The stats live in a clipping box that takes whatever width the buttons leave. Its own
+        // minimum width is zero, so long stat text can never push the buttons (Menu last) off screen.
+        _statsBox = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, ClipContents = true, CustomMinimumSize = new Vector2(0, 76) };
+        _statsBox.Resized += ApplyFontStep;
+        row.AddChild(_statsBox);
+        _stats = new HBoxContainer();
+        _stats.AddThemeConstantOverride("separation", 18);
+        _stats.SetAnchorsPreset(LayoutPreset.LeftWide);
+        _stats.AnchorBottom = 1;
+        _statsBox.AddChild(_stats);
 
-        row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        _turn = Stat(_stats, new Color("f4f5fa"));
+        _charge = Stat(_stats, new Color("7fd8ff"));
+        _life = Stat(_stats, new Color("8ef0a0"));
+        _damage = Stat(_stats, new Color("ff8f7a"));
+        _chain = Stat(_stats, new Color("f5d76e"));
 
         var group = new ButtonGroup();
         string[] names = { "1x", "Fast", "Skip" };
@@ -88,11 +100,27 @@ public partial class Hud : PanelContainer
         _life.Text = "Life " + Stat(s.Life, s.LifeInfiniteTurn);
         _damage.Text = "Damage " + Stat(s.Damage, s.DamageInfiniteTurn);
         _chain.Text = $"Chain {chain:N0}";
+        ApplyFontStep();
+    }
 
-        // Two Infinite stats make the row long; step the font down rather than push the buttons off screen.
-        var chars = _turn.Text.Length + _charge.Text.Length + _life.Text.Length + _damage.Text.Length + _chain.Text.Length;
-        var size = chars <= 60 ? 34 : chars <= 72 ? 28 : 24;
-        foreach (var l in new[] { _turn, _charge, _life, _damage, _chain }) l.AddThemeFontSizeOverride("font_size", size);
+    /// <summary>
+    /// Picks the largest font step at which all stats fit the width left of the buttons, measured
+    /// with the real font. Anything still too long at the smallest step is clipped by the box.
+    /// </summary>
+    private void ApplyFontStep()
+    {
+        if (_statsBox == null || _turn == null) return;
+        var labels = new[] { _turn, _charge, _life, _damage, _chain };
+        var avail = _statsBox.Size.X;
+        var font = _turn.GetThemeFont("font");
+        var size = FontSteps[^1];
+        foreach (var step in FontSteps)
+        {
+            float w = 18 * (labels.Length - 1);
+            foreach (var l in labels) w += font.GetStringSize(l.Text, HorizontalAlignment.Left, -1, step).X;
+            if (avail <= 0 || w <= avail) { size = step; break; }
+        }
+        foreach (var l in labels) l.AddThemeFontSizeOverride("font_size", size);
     }
 
     public Label LifeLabel => _life;
@@ -105,6 +133,7 @@ public partial class Hud : PanelContainer
         _life.Text = "Life " + life;
         _damage.Text = "Damage " + damage;
         _chain.Text = $"Chain {chain:N0}";
+        ApplyFontStep();
     }
 
     /// <summary>Selects a speed button without raising SpeedChosen.</summary>
@@ -115,7 +144,7 @@ public partial class Hud : PanelContainer
     public static string Stat(Num value, int? infiniteTurn) =>
         infiniteTurn is int t ? $"\u221e on turn {t}" : CascadePlayback.Display(value);
 
-    private static Label Stat(HBoxContainer row, Color color)
+    private static Label Stat(Container row, Color color)
     {
         var l = new Label { VerticalAlignment = VerticalAlignment.Center };
         l.AddThemeFontSizeOverride("font_size", 34);
