@@ -723,12 +723,17 @@ public partial class Play : Control
         var back = BackRequested;
         BackRequested = () => { };
         var before = _store.LoadRuns(deck.Id).Count;
+        // The Starter's last turn end usually has no events, so its stream ends in the frame it
+        // starts. Hold the final stream open to stand in for a long one still animating.
+        var real = _sink;
+        _sink = new HoldFinalStream(real, () => _run?.IsOver == true);
         Start(deck);
         await Frames(3);
         if (!_auto) await ClickButton(_hud.AutoButton);
         while (!(_run != null && _run.IsOver && _busy && !_finished) && !_results.Visible) await Frames(1);
         var caught = !_results.Visible;
         RequestLeave();
+        _sink = real;
         var afterFinish = _store.LoadRuns(deck.Id).Count;
         GD.Print($"[cascade] leave during final stream: caught mid-stream {caught}, records {before} -> {afterFinish}, kept {afterFinish == before + 1}");
         Start(deck);
@@ -739,6 +744,20 @@ public partial class Play : Control
         GD.Print($"[cascade] abandon unfinished run: records {afterFinish} -> {afterAbandon}, nothing written {afterAbandon == afterFinish}");
         BackRequested = back;
         GetTree().Quit();
+    }
+
+    /// <summary>Autotest sink: forwards every stream except one played once hold() is true, whose done never comes.</summary>
+    private sealed class HoldFinalStream : IPlaybackSink
+    {
+        private readonly IPlaybackSink _inner;
+        private readonly Func<bool> _hold;
+        public HoldFinalStream(IPlaybackSink inner, Func<bool> hold) { _inner = inner; _hold = hold; }
+        public PlaybackSpeed Speed { get => _inner.Speed; set => _inner.Speed = value; }
+        public void Play(IReadOnlyList<SimEvent> events, RunState finalState, Action done)
+        {
+            if (!_hold()) _inner.Play(events, finalState, done);
+        }
+        public void Cancel() => _inner.Cancel();
     }
 
     private int FirstPlayable(bool preferWell)
