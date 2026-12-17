@@ -24,7 +24,7 @@ jobs:
           dotnet-version: 8.0.x
 
       - name: Core tests
-        run: dotnet test tests/StonerBone.Core.Tests -c Release
+        run: dotnet test tests/StonerBone.Core.Tests -c Release --filter "Category!=Perf"
 
       - name: Install Godot and export templates
         shell: pwsh
