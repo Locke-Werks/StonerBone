@@ -17,7 +17,7 @@ namespace StonerBone.Core.Sim;
 /// </remarks>
 public sealed partial class Resolver
 {
-    public const int EventCap = 5_000_000;
+    public const int EventCap = 1_000_000;
 
     /// <summary>
     /// Bit length past which a total or amount counts as a cap hit (about 10^1000). Beyond this,
