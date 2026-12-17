@@ -66,7 +66,6 @@ public partial class BoardView : PanelContainer
 
     public void Refresh(RunState s)
     {
-        foreach (var c in _flow.GetChildren()) c.QueueFree();
         _empty.Visible = s.Board.Count == 0;
 
         var groups = s.Board
@@ -76,10 +75,36 @@ public partial class BoardView : PanelContainer
             .ToList();
         _summary.Text = s.Board.Count == 0 ? "Board" : $"Board: {s.Board.Count:N0} permanents, {groups.Count} kinds";
 
-        foreach (var g in groups) _flow.AddChild(MakeTile(g.Def, g.Count, g.Bonus));
+        // Tiles are kept per card id and only their badge redone: building a CardView per tile on
+        // every play was a visible stall at the start of each cascade.
+        var keep = new HashSet<string>(groups.Select(g => g.Def.Id));
+        foreach (var (id, tile) in _tiles.ToList())
+        {
+            if (keep.Contains(id) && IsInstanceValid(tile)) continue;
+            if (IsInstanceValid(tile)) tile.QueueFree();
+            _tiles.Remove(id);
+        }
+        for (var i = 0; i < groups.Count; i++)
+        {
+            var g = groups[i];
+            if (!_tiles.TryGetValue(g.Def.Id, out var tile))
+            {
+                tile = MakeTile(g.Def);
+                _tiles[g.Def.Id] = tile;
+                _flow.AddChild(tile);
+            }
+            _flow.MoveChild(tile, i);
+            SetBadge(tile, g.Count, g.Bonus);
+        }
     }
 
-    private Control MakeTile(StonerBone.Core.Cards.CardDef def, int count, Num bonus)
+    private readonly Dictionary<string, Control> _tiles = new();
+
+    /// <summary>The tile showing this card id, or null when it is not on the board (a Spark, say).</summary>
+    public Control? TileFor(string cardId) =>
+        _tiles.TryGetValue(cardId, out var t) && IsInstanceValid(t) ? t : null;
+
+    private Control MakeTile(StonerBone.Core.Cards.CardDef def)
     {
         var tile = new Control { CustomMinimumSize = TileSize, ClipContents = true, TooltipText = $"{def.Name}\n{def.RulesText}" };
         var view = _cardScene.Instantiate<CardView>();
@@ -87,13 +112,25 @@ public partial class BoardView : PanelContainer
         tile.AddChild(view);
         HandCard.IgnoreMouse(view);
         view.Bind(def);
+        return tile;
+    }
 
-        if (count > 1 || bonus != Num.Zero)
+    private static void SetBadge(Control tile, int count, Num bonus)
+    {
+        var old = tile.GetNodeOrNull<Label>("Badge");
+        var text = count > 1 ? $"x{count}" : "";
+        if (bonus != Num.Zero) text += (text.Length > 0 ? " " : "") + "+" + StonerBone.Game.Playback.CascadePlayback.Display(bonus);
+        if (old != null)
         {
-            var text = count > 1 ? $"x{count}" : "";
-            if (bonus != Num.Zero) text += (text.Length > 0 ? " " : "") + "+" + bonus.ToDisplay();
+            if (old.Text == text) return;
+            tile.RemoveChild(old);
+            old.QueueFree();
+        }
+        if (text.Length > 0)
+        {
             var badge = new Label
             {
+                Name = "Badge",
                 Text = text,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 MouseFilter = MouseFilterEnum.Ignore,
@@ -109,6 +146,5 @@ public partial class BoardView : PanelContainer
             badge.Size = new Vector2(TileSize.X - 12, 42);
             tile.AddChild(badge);
         }
-        return tile;
     }
 }

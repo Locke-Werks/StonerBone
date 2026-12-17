@@ -7,6 +7,9 @@
     <AssemblyName>StonerBone.Game</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <!-- A capped play allocates about a million event objects on a worker thread. A larger gen0
+         budget means far fewer collections that stop the main thread while it resolves. -->
+    <RuntimeHostConfigurationOption Include="System.GC.Gen0Size" Value="268435456" />
     <ProjectReference Include="..\src\StonerBone.Core\StonerBone.Core.csproj" />
   </ItemGroup>
 </Project>

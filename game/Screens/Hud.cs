@@ -89,8 +89,25 @@ public partial class Hud : PanelContainer
         foreach (var l in new[] { _turn, _charge, _life, _damage, _chain }) l.AddThemeFontSizeOverride("font_size", size);
     }
 
+    public Label LifeLabel => _life;
+    public Label DamageLabel => _damage;
+    public Label ChainLabel => _chain;
+
+    /// <summary>Counter text during playback. Refresh at the end puts the final values back.</summary>
+    public void SetLive(string life, string damage, long chain)
+    {
+        _life.Text = "Life " + life;
+        _damage.Text = "Damage " + damage;
+        _chain.Text = $"Chain {chain:N0}";
+    }
+
+    /// <summary>Selects a speed button without raising SpeedChosen.</summary>
+    public void SetSpeed(PlaybackSpeed speed) => _speeds[(int)speed].SetPressedNoSignal(true);
+
+    public Button SpeedButton(PlaybackSpeed speed) => _speeds[(int)speed];
+
     public static string Stat(Num value, int? infiniteTurn) =>
-        infiniteTurn is int t ? $"\u221e on turn {t}" : value.ToDisplay();
+        infiniteTurn is int t ? $"\u221e on turn {t}" : CascadePlayback.Display(value);
 
     private static Label Stat(HBoxContainer row, Color color)
     {

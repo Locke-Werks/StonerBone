@@ -15,6 +15,9 @@ public interface IPlaybackSink
     PlaybackSpeed Speed { get; set; }
 
     void Play(IReadOnlyList<SimEvent> events, RunState finalState, Action done);
+
+    /// <summary>Drops any playback in progress without calling its done (a new run replaced it).</summary>
+    void Cancel();
 }
 
 /// <summary>No animation: jumps straight to the final state. Speed is accepted and ignored.</summary>
@@ -31,4 +34,6 @@ public sealed class InstantPlayback : IPlaybackSink
         _refresh(finalState);
         done();
     }
+
+    public void Cancel() { }
 }

@@ -41,19 +41,61 @@ public partial class HandView : Control
     public void SetHand(IReadOnlyList<CardDef> hand, Func<int, PlayCheck> check, int charge)
     {
         CancelDrag();
-        foreach (var c in _cards) c.QueueFree();
+        // Reuse cards whose def is still in hand: a 50+ card hand rebuilt from scratch every play
+        // stalled the frame each cascade starts on.
+        var spare = new Dictionary<CardDef, Queue<HandCard>>();
+        foreach (var c in _cards)
+        {
+            if (!spare.TryGetValue(c.Def, out var q)) spare[c.Def] = q = new Queue<HandCard>();
+            q.Enqueue(c);
+        }
         _cards.Clear();
         _hovered = -1;
         for (var i = 0; i < hand.Count; i++)
         {
-            var card = new HandCard(this, i, _cardScene, hand[i]);
-            AddChild(card);
+            HandCard card;
+            if (spare.TryGetValue(hand[i], out var q) && q.Count > 0)
+            {
+                card = q.Dequeue();
+                card.Index = i;
+                card.ResetInput();
+                card.SetLifted(false);
+                MoveChild(card, -1); // tree order decides which overlapped card gets the mouse
+            }
+            else
+            {
+                card = new HandCard(this, i, _cardScene, hand[i]);
+                AddChild(card);
+            }
             var result = check(i);
             card.SetPlayable(result == PlayCheck.Ok, Reason(result, hand[i], charge));
             _cards.Add(card);
         }
+        foreach (var q in spare.Values)
+            foreach (var c in q) c.QueueFree();
+        BuildFaces();
         Layout();
     }
+
+    private const double FaceBudgetMs = 6;
+
+    /// <summary>
+    /// Builds card faces for new hand cards, rightmost first (it is the one shown whole), within a
+    /// per-frame budget. A draw engine can add dozens of cards in one play, and building every face
+    /// in one frame stalled it; cards without a face yet show a plain back for a frame or two.
+    /// </summary>
+    private void BuildFaces()
+    {
+        var t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        for (var i = _cards.Count - 1; i >= 0; i--)
+        {
+            if (_cards[i].HasFace) continue;
+            if (System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds > FaceBudgetMs) return;
+            _cards[i].BuildFace();
+        }
+    }
+
+    public override void _Process(double delta) => BuildFaces();
 
     public static string Reason(PlayCheck check, CardDef card, int charge) => check switch
     {
@@ -139,28 +181,36 @@ public partial class HandCard : Control
     private const float DragThreshold = 12f;
 
     private readonly HandView _owner;
-    private readonly CardView _view;
+    private readonly PackedScene _scene;
+    private CardView _view = null!;
+    private Panel? _back;
+    private bool _lifted;
     private readonly CardDef _def;
     private bool _pressing, _dragging, _playable = true;
     private Vector2 _pressPos;
 
-    public int Index { get; }
+    public int Index { get; set; }
+    public CardDef Def => _def;
     public bool Playable => _playable;
     public string Reason { get; private set; } = "";
+    public bool HasFace => _back == null;
 
     public HandCard(HandView owner, int index, PackedScene scene, CardDef def)
     {
         _owner = owner;
+        _scene = scene;
         Index = index;
         _def = def;
         Size = HandView.SmallSize;
         CustomMinimumSize = HandView.SmallSize;
         MouseFilter = MouseFilterEnum.Stop;
-        _view = scene.Instantiate<CardView>();
-        _view.Scale = Vector2.One * HandView.CardScale;
-        AddChild(_view);
-        IgnoreMouse(_view);
-        _view.Bind(def);
+        // A plain back until HandView builds the face within its frame budget.
+        _back = new Panel { MouseFilter = MouseFilterEnum.Ignore, Size = HandView.SmallSize };
+        var style = new StyleBoxFlat { BgColor = new Color("14151c"), BorderColor = new Color("8a91a3") };
+        style.SetBorderWidthAll(3);
+        style.SetCornerRadiusAll(10);
+        _back.AddThemeStyleboxOverride("panel", style);
+        AddChild(_back);
         MouseEntered += () => _owner.Hover(Index, true);
         MouseExited += () => { if (!_dragging) _owner.Hover(Index, false); };
     }
@@ -170,6 +220,20 @@ public partial class HandCard : Control
         c.MouseFilter = MouseFilterEnum.Ignore;
         foreach (var child in c.GetChildren())
             if (child is Control cc) IgnoreMouse(cc);
+    }
+
+    public void ResetInput() => _pressing = _dragging = false;
+
+    public void BuildFace()
+    {
+        if (_back == null) return;
+        _back.QueueFree();
+        _back = null;
+        _view = _scene.Instantiate<CardView>();
+        AddChild(_view);
+        IgnoreMouse(_view);
+        _view.Bind(_def);
+        ApplyLift();
     }
 
     public void SetPlayable(bool playable, string reason)
@@ -186,10 +250,29 @@ public partial class HandCard : Control
     public void SetLifted(bool lifted)
     {
         if (_dragging) return;
+        _lifted = lifted;
+        if (lifted && _back != null) BuildFace(); // hovering shows the face at once
+        else ApplyLift();
+    }
+
+    private void ApplyLift()
+    {
+        if (_back != null) return;
+        var lifted = _lifted;
         var scale = lifted ? 1f : HandView.CardScale;
         _view.Scale = Vector2.One * scale;
         var size = CardView.CardSize * scale;
-        _view.Position = lifted ? new Vector2((HandView.SmallSize.X - size.X) / 2, HandView.SmallSize.Y - size.Y) : Vector2.Zero;
+        var pos = lifted ? new Vector2((HandView.SmallSize.X - size.X) / 2, HandView.SmallSize.Y - size.Y) : Vector2.Zero;
+        if (lifted)
+        {
+            // Keep the enlarged card inside the viewport: the end cards of a wide hand would otherwise clip.
+            const float margin = 8f;
+            var view = GetViewportRect().Size;
+            var left = GlobalPosition.X + pos.X;
+            if (left < margin) pos.X += margin - left;
+            else if (left + size.X > view.X - margin) pos.X -= left + size.X - (view.X - margin);
+        }
+        _view.Position = pos;
         // Long rules text runs past the card frame; trim it at rest, show it all when lifted.
         ClipContents = !lifted;
     }

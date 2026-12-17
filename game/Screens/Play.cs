@@ -44,8 +44,9 @@ public partial class Play : Control
     private bool _ready, _busy, _auto, _usedAuto, _finished;
     private int _generation; // bumped per run so a pending Auto step from an old run does nothing
     private int _chain;
-    private bool _autotest;
+    private bool _autotest, _autotestCascade;
     private string _shotDir = "";
+    private double _lastSimMs;
 
     public Run? CurrentRun => _run;
     public IPlaybackSink Sink => _sink;
@@ -53,19 +54,23 @@ public partial class Play : Control
     public override void _Ready()
     {
         _pool = CardPool.LoadEmbedded();
+        // A capped play allocates millions of events; keep the collector from blocking a frame on a
+        // full compacting gen2 while a cascade is on screen.
+        System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
 
         foreach (var a in OS.GetCmdlineUserArgs())
         {
             if (a == "--autotest") _autotest = true;
+            else if (a == "--autotest-cascade") _autotestCascade = true;
             else if (a.StartsWith("--shots=")) _shotDir = a.Substring(8);
         }
         // An automated run must not touch the player's real records.
         var testRoot = Path.Combine(Path.GetTempPath(), "StonerBone-autotest");
-        if (_autotest && Directory.Exists(testRoot)) Directory.Delete(testRoot, true); // fresh records each test run
-        _store = _autotest
+        var testing = _autotest || _autotestCascade;
+        if (testing && Directory.Exists(testRoot)) Directory.Delete(testRoot, true); // fresh records each test run
+        _store = testing
             ? new SaveStore(testRoot)
             : new SaveStore();
-        _sink = new InstantPlayback(_ => RefreshAll());
 
         BuildUi();
         _ready = true;
@@ -74,6 +79,14 @@ public partial class Play : Control
         else Start(DefaultDeck(_pool));
 
         if (_autotest) _ = RunAutotest();
+        else if (_autotestCascade) _ = RunCascadeAutotest();
+    }
+
+    private string NameOf(string cardId)
+    {
+        if (_pool.ById.TryGetValue(cardId, out var d)) return d.Name;
+        if (_run != null && _run.State.TokenDefs.TryGetValue(cardId, out var t)) return t.Name;
+        return cardId;
     }
 
     /// <summary>Begins a new run with this deck and a fresh random seed.</summary>
@@ -81,6 +94,7 @@ public partial class Play : Control
     {
         _deck = deck;
         if (!_ready) return; // started from _Ready
+        _sink.Cancel();
         var seed = (ulong)Random.Shared.NextInt64(long.MinValue, long.MaxValue);
         _run = Run.Start(deck.Expand(_pool), seed, _pool.ById.Values);
         _busy = false;
@@ -182,6 +196,11 @@ public partial class Play : Control
         _hud.AutoToggled += OnAutoToggled;
         _hud.SpeedChosen += s => _sink.Speed = s; // honoured even while busy
 
+        var cascade = new CascadePlayback();
+        AddChild(cascade);
+        cascade.Attach(_hud, _board, NameOf, RefreshStatic, this);
+        _sink = cascade;
+
         BuildResults();
     }
 
@@ -218,8 +237,38 @@ public partial class Play : Control
         var s = _run.State;
         _hud.Refresh(s, _chain);
         _board.Refresh(s);
+        _handDirty = false;
         _hand.SetHand(s.Hand, i => _run.CanPlay(i), s.Charge);
     }
+
+    /// <summary>Board and hand only: playback animates the HUD counters itself.</summary>
+    private void RefreshStatic()
+    {
+        if (_run == null) return;
+        var s = _run.State;
+        _board.Refresh(s);
+        // The hand waits a frame: board plus a 100+ card hand in one frame was a visible stall.
+        _handDirty = true;
+    }
+
+    private bool _handDirty;
+
+    private void RefreshHandIfDirty()
+    {
+        if (!_handDirty || _run == null) return;
+        _handDirty = false;
+        _hand.SetHand(_run.State.Hand, i => _run.CanPlay(i), _run.State.Charge);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!_handDirty || !_busy) return;
+        var t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        RefreshHandIfDirty();
+        _maxHandMs = Math.Max(_maxHandMs, System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds);
+    }
+
+    private double _maxHandMs;
 
     // ---------- Actions ----------
 
@@ -235,14 +284,16 @@ public partial class Play : Control
             return;
         }
         _status.Text = "";
-        Route(_run.Play(index), null);
+        var run = _run;
+        Route(() => run.Play(index), null);
     }
 
     private void EndTurn()
     {
         if (_busy || _run == null || _run.IsOver) return;
         _status.Text = "";
-        Route(_run.EndTurn(), null);
+        var run = _run;
+        Route(() => run.EndTurn(), null);
     }
 
     private void OnAutoToggled(bool on)
@@ -260,7 +311,8 @@ public partial class Play : Control
     {
         if (!_auto || _busy || _run == null || _run.IsOver || _deck == null) return;
         _usedAuto = true;
-        Route(AutoPlayer.PlayTurn(_run, _deck), ScheduleAuto);
+        var (run, deck) = (_run, _deck);
+        Route(() => AutoPlayer.PlayTurn(run, deck), ScheduleAuto);
     }
 
     private void ScheduleAuto()
@@ -270,16 +322,44 @@ public partial class Play : Control
         GetTree().CreateTimer(AutoPause).Timeout += () => { if (gen == _generation) StepAuto(); };
     }
 
-    private void Route(IReadOnlyList<SimEvent> events, Action? then)
+    /// <summary>
+    /// Resolves off the main thread (a capped play is a million events and takes too long for one
+    /// frame), then hands the stream to the sink. Input is ignored meanwhile, so nothing else touches
+    /// the run while the resolver works on it.
+    /// </summary>
+    private async void Route(Func<IReadOnlyList<SimEvent>> resolve, Action? then)
     {
         _busy = true;
-        _chain = events.Count(e => e is TriggerFired);
         var run = _run!;
+        var gen = _generation;
+        IReadOnlyList<SimEvent> events;
+        int chain;
+        try
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            (events, chain) = await Task.Run(() =>
+            {
+                var ev = resolve();
+                var n = 0;
+                for (var i = 0; i < ev.Count; i++) if (ev[i] is TriggerFired) n++;
+                return (ev, n);
+            });
+            _lastSimMs = sw.Elapsed.TotalMilliseconds;
+        }
+        catch (Exception e)
+        {
+            GD.PushError("Resolve failed: " + e);
+            if (gen == _generation) { _busy = false; RefreshAll(); }
+            return;
+        }
+        if (gen != _generation || run != _run) return; // a new run started meanwhile
+        _chain = chain;
         _sink.Play(events, run.State, () =>
         {
             _busy = false;
             if (run != _run) return; // a new run started meanwhile
-            RefreshAll();
+            _hud.Refresh(run.State, _chain); // the sink already laid out the board from this state
+            RefreshHandIfDirty();
             if (run.IsOver) FinishRun();
             else then?.Invoke();
         });
@@ -321,7 +401,7 @@ public partial class Play : Control
         foreach (var (id, dmg, life) in top)
         {
             var name = _pool.ById.TryGetValue(id, out var d) ? d.Name : id;
-            AddLine($"{name}:  {dmg.ToDisplay()} damage,  {life.ToDisplay()} life", 28, new Color("d8dbe6"));
+            AddLine($"{name}:  {CascadePlayback.Display(dmg)} damage,  {CascadePlayback.Display(life)} life", 28, new Color("d8dbe6"));
         }
         if (saveError != null) AddLine("Could not save this run: " + saveError, 24, new Color("ffb4a0"));
 
@@ -363,6 +443,7 @@ public partial class Play : Control
     private async Task RunAutotest()
     {
         await Frames(20);
+        await ClickButton(_hud.SpeedButton(PlaybackSpeed.Skip)); // this test checks layout, not animation
         // Reroll until the opening hand holds a Well, so turn 1 has something to play by hand.
         for (var k = 0; k < 100 && !_run!.State.Hand.Any(c => c.Type == CardType.Well); k++) Start(_deck!);
         await Frames(5);
@@ -396,7 +477,7 @@ public partial class Play : Control
             }
             if (turn == 3) { await Frames(5); Shot("task-10-midrun.png"); }
             await ClickButton(_hud.EndTurnButton);
-            GD.Print($"[autotest] end turn -> turn {_run.State.Turn}, damage {_run.State.Damage.ToDisplay()}, life {_run.State.Life.ToDisplay()}");
+            GD.Print($"[autotest] end turn -> turn {_run.State.Turn}, damage {CascadePlayback.Display(_run.State.Damage)}, life {CascadePlayback.Display(_run.State.Life)}");
         }
 
         await ClickButton(_hud.AutoButton);
@@ -421,6 +502,142 @@ public partial class Play : Control
         await Hover(5);
         await Frames(10);
         Shot("task-10-stress.png");
+        GetTree().Quit();
+    }
+
+    // ---------- Cascade autotest ----------
+
+    private sealed record StarterFile(string Id, string Name, Dictionary<string, int> Counts, Dictionary<string, AutoPriority>? Priorities);
+
+    private Deck LoadStarter()
+    {
+        var text = Godot.FileAccess.GetFileAsString("res://Data/starter_machine.json");
+        var opts = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        opts.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+        var f = System.Text.Json.JsonSerializer.Deserialize<StarterFile>(text, opts)!;
+        var counts = f.Counts.Where(kv => _pool.ById.ContainsKey(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
+        var prios = (f.Priorities ?? new()).Where(kv => counts.ContainsKey(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
+        return new Deck(f.Id, f.Name, counts, prios);
+    }
+
+    /// <summary>
+    /// Plays the Starter Machine on Auto at Fast until a turn goes infinite, measuring every frame
+    /// while busy, with screenshots mid-cascade and at the infinite moment. Then checks Skip ends a
+    /// running cascade within the frame it is pressed.
+    /// </summary>
+    private async Task RunCascadeAutotest()
+    {
+        var cascade = (CascadePlayback)_sink;
+        var deck = LoadStarter();
+        await Frames(10);
+        await ClickButton(_hud.SpeedButton(PlaybackSpeed.Fast));
+        GD.Print($"[cascade] speed {_sink.Speed}");
+
+        double maxBusy = 0, maxAll = 0, sumBusy = 0;
+        long busyFrames = 0;
+        string maxNote = "";
+        bool midShot = false, capShot = false;
+        var capFrames = 0;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var skipNext = true;
+        var lastTurnLog = "";
+        var lastPause = GC.GetTotalPauseDuration().TotalMilliseconds;
+        double maxTick = 0, maxPlayCall = 0, maxGc = 0;
+
+        for (var attempt = 0; attempt < 12 && !capShot; attempt++)
+        {
+            Start(deck);
+            skipNext = true;
+            await Frames(3);
+            if (!_auto) await ClickButton(_hud.AutoButton);
+            sw.Restart();
+            while (!_results.Visible)
+            {
+                await Frames(1);
+                var dt = sw.Elapsed.TotalMilliseconds;
+                sw.Restart();
+                var pause = GC.GetTotalPauseDuration().TotalMilliseconds;
+                var gcMs = pause - lastPause;
+                lastPause = pause;
+                if (skipNext) { skipNext = false; continue; }
+                maxTick = Math.Max(maxTick, cascade.LastTickMs);
+                maxPlayCall = Math.Max(maxPlayCall, cascade.LastPlayCallMs);
+                maxGc = Math.Max(maxGc, gcMs);
+                if (dt > 50) GD.Print($"[cascade] long frame {dt:F0} ms (playback tick {cascade.LastTickMs:F1} ms, GC pause {gcMs:F0} ms), turn {_run!.State.Turn}, step {cascade.StepIndex}/{cascade.StepCount}, busy {_busy}, preparing {cascade.IsPreparing}");
+                maxAll = Math.Max(maxAll, dt);
+                if (_busy)
+                {
+                    busyFrames++;
+                    sumBusy += dt;
+                    if (dt > maxBusy) { maxBusy = dt; maxNote = $"attempt {attempt}, turn {_run!.State.Turn}, step {cascade.StepIndex}/{cascade.StepCount}, preparing {cascade.IsPreparing}"; }
+                }
+                var note = $"turn {_run!.State.Turn} sim {_lastSimMs:F0} ms, batch {cascade.LastPrepareMs:F0} ms, steps {cascade.StepCount}";
+                if (cascade.IsPlaying && !cascade.IsPreparing && note != lastTurnLog) { lastTurnLog = note; GD.Print("[cascade] " + note); }
+
+                if (!midShot && cascade.IsPlaying && cascade.StepCount > 120 && cascade.StepIndex > 70)
+                {
+                    Shot("task-11b-mid-cascade.png");
+                    midShot = true;
+                    skipNext = true;
+                }
+                if (cascade.InCapMoment) capFrames++; else capFrames = 0;
+                if (!capShot && capFrames == 14)
+                {
+                    Shot("task-11b-infinite.png");
+                    capShot = true;
+                    skipNext = true;
+                }
+            }
+            GD.Print($"[cascade] attempt {attempt} over: damage {Hud.Stat(_run!.State.Damage, _run.State.DamageInfiniteTurn)}, life {Hud.Stat(_run.State.Life, _run.State.LifeInfiniteTurn)}");
+        }
+        GD.Print($"[cascade] infinite reached: {capShot}, mid shot: {midShot}");
+        GD.Print($"[cascade] main-thread work: max playback tick {maxTick:F1} ms, max Play call (board layout) {maxPlayCall:F1} ms, max hand layout {_maxHandMs:F1} ms, GC mode {System.Runtime.GCSettings.LatencyMode}, concurrent {System.Runtime.GCSettings.IsServerGC}/{AppContext.GetData("System.GC.Concurrent")}, max GC pause in a frame {maxGc:F0} ms");
+        GD.Print($"[cascade] max frame while busy {maxBusy:F1} ms ({maxNote}); max frame overall {maxAll:F1} ms; mean busy {(busyFrames > 0 ? sumBusy / busyFrames : 0):F1} ms over {busyFrames} frames");
+
+        // Skip mid-cascade: must finish inside the press.
+        var skipOk = false;
+        for (var attempt = 0; attempt < 12 && !skipOk; attempt++)
+        {
+            Start(deck);
+            await Frames(2);
+            for (var f = 0; f < 20000 && !_results.Visible; f++)
+            {
+                await Frames(1);
+                if (cascade.IsPlaying && cascade.StepCount > 150 && cascade.StepIndex > 20 && cascade.StepIndex < cascade.StepCount - 20)
+                {
+                    var at = cascade.StepIndex;
+                    var count = cascade.StepCount;
+                    // Real button path, checked in the same frame as the click: no frame may pass.
+                    var p = _hud.SpeedButton(PlaybackSpeed.Skip).GetGlobalRect().GetCenter();
+                    Push(new InputEventMouseMotion { Position = p, GlobalPosition = p });
+                    Push(Button(p, true, false));
+                    Push(Button(p, false, false));
+                    GD.Print($"[cascade] Skip pressed at step {at}/{count}: still playing in the same frame = {cascade.IsPlaying}, speed {_sink.Speed}");
+                    skipOk = !cascade.IsPlaying;
+                    await ClickButton(_hud.SpeedButton(PlaybackSpeed.Fast));
+                    break;
+                }
+            }
+        }
+        GD.Print($"[cascade] skip finished playback: {skipOk}");
+
+        // Hover preview of the end cards stays inside the screen.
+        _auto = false;
+        _hud.SetAuto(false);
+        Start(deck);
+        var pool = _pool.ById.Values.OrderBy(c => c.Id, StringComparer.Ordinal).ToList();
+        for (var k = 0; k < 30; k++) _run!.State.Hand.Add(pool[(k * 11) % pool.Count]);
+        RefreshAll();
+        await Frames(30);
+        foreach (var (idx, name) in new[] { (0, "left"), (_hand.Cards.Count - 1, "right") })
+        {
+            await Hover(idx);
+            await Frames(3);
+            var r = _hand.Cards[idx].GetChild<Control>(0).GetGlobalRect();
+            var vw = GetViewportRect().Size.X;
+            GD.Print($"[cascade] hover {name}: preview x {r.Position.X:F0}..{r.End.X:F0} of {vw:F0}, inside {r.Position.X >= 0 && r.End.X <= vw}");
+            Shot($"task-11b-hover-{name}.png");
+        }
         GetTree().Quit();
     }
 
@@ -457,6 +674,7 @@ public partial class Play : Control
         Push(Button(p, true, true));
         Push(Button(p, false, false));
         await Frames(4);
+        await Idle();
     }
 
     private async Task DragCard(int i)
@@ -475,6 +693,7 @@ public partial class Play : Control
         }
         Push(Button(to, false, false));
         await Frames(4);
+        await Idle();
     }
 
     private async Task Hover(int i)
@@ -495,6 +714,12 @@ public partial class Play : Control
         Push(Button(p, true, false));
         Push(Button(p, false, false));
         await Frames(4);
+        await Idle();
+    }
+
+    private async Task Idle()
+    {
+        for (var k = 0; k < 6000 && _busy; k++) await Frames(1);
     }
 
     private static InputEventMouseButton Button(Vector2 p, bool pressed, bool doubleClick) => new()
