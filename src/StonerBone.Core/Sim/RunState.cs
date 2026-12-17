@@ -27,7 +27,20 @@ public sealed class RunState
     public int Turn { get; set; }
     public bool WellPlayedThisTurn { get; set; }
 
-    /// <summary>Turn on which damage / life hit the event cap and became Infinite. Unused until Task 4.</summary>
+    /// <summary>Next uid for a card entering play (permanents, tokens and Sparks alike).</summary>
+    public int NextUid { get; set; } = 1;
+
+    /// <summary>Next SimEvent.Seq. Run-global so every stream in a run is one ordered sequence.</summary>
+    public int NextSeq { get; set; }
+
+    /// <summary>Card defs a CreateToken effect may name, by id.</summary>
+    public Dictionary<string, CardDef> TokenDefs { get; } = new();
+
+    /// <summary>Damage dealt and life gained per card id, from DamageDone and positive LifeChanged.</summary>
+    public Dictionary<string, Num> DamageByCard { get; } = new();
+    public Dictionary<string, Num> LifeByCard { get; } = new();
+
+    /// <summary>Turn on which damage / life hit the event cap and became Infinite.</summary>
     public int? DamageInfiniteTurn { get; set; }
     public int? LifeInfiniteTurn { get; set; }
 }

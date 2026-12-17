@@ -7,7 +7,6 @@ public enum PlayCheck { Ok, NotEnoughCharge, WellAlreadyPlayed, RunOver }
 public sealed class Run
 {
     private readonly Rng _rng;
-    private int _nextUid = 1;
 
     public RunState State { get; } = new();
     public bool IsOver { get; private set; }
@@ -15,21 +14,27 @@ public sealed class Run
 
     private Run(ulong seed) => _rng = new Rng(seed);
 
-    public static Run Start(IReadOnlyList<CardDef> deck, ulong seed)
+    /// <param name="tokens">Card defs CreateToken effects may name. Deck cards are always available.</param>
+    public static Run Start(IReadOnlyList<CardDef> deck, ulong seed, IEnumerable<CardDef>? tokens = null)
     {
         var run = new Run(seed);
+        foreach (var c in deck.Concat(tokens ?? Enumerable.Empty<CardDef>())) run.State.TokenDefs.TryAdd(c.Id, c);
         run.State.Library.AddRange(deck);
         run._rng.Shuffle(run.State.Library);
-        for (var i = 0; i < RunState.StartingHand; i++) run.Draw();
-        run.BeginTurn(1);
+        for (var i = 0; i < RunState.StartingHand && run.State.Library.Count > 0; i++)
+        {
+            run.State.Hand.Add(run.State.Library[^1]);
+            run.State.Library.RemoveAt(run.State.Library.Count - 1);
+        }
+        run.BeginTurn(1); // the board is empty on turn 1, so its stream is always empty
         return run;
     }
 
     public PlayCheck CanPlay(int handIndex)
     {
+        if (IsOver) return PlayCheck.RunOver;
         if ((uint)handIndex >= (uint)State.Hand.Count)
             throw new ArgumentOutOfRangeException(nameof(handIndex));
-        if (IsOver) return PlayCheck.RunOver;
         var card = State.Hand[handIndex];
         if (card.Type == CardType.Well && State.WellPlayedThisTurn) return PlayCheck.WellAlreadyPlayed;
         if (card.Cost > State.Charge) return PlayCheck.NotEnoughCharge;
@@ -50,72 +55,38 @@ public sealed class Run
         {
             State.WellPlayedThisTurn = true;
             // A Well played mid-turn adds its charge at once as well as to the refill total.
-            State.MaxCharge += card.WellCharge;
-            State.Charge += card.WellCharge;
+            State.MaxCharge = SaturatingAdd(State.MaxCharge, card.WellCharge);
+            State.Charge = SaturatingAdd(State.Charge, card.WellCharge);
         }
-        if (card.Type != CardType.Spark)
-            State.Board.Add(new Permanent { Uid = _nextUid++, Def = card });
 
-        return ResolvePlay(card);
+        return Resolver.Resolve(State, _rng, r => r.PlayCard(card));
     }
 
+    /// <summary>Resolves turn-end triggers, then (unless the run is over) the next turn's draw and turn-start triggers.</summary>
     public IReadOnlyList<SimEvent> EndTurn()
     {
         if (IsOver) throw new InvalidOperationException("The run is over.");
-        // Turn end triggers belong to Task 4's resolver.
-        var events = ResolveTurnEdge(EventKind.TurnEnd);
+        var events = Resolver.Resolve(State, _rng, r => r.FireTurnEdge(EventKind.TurnEnd));
         if (State.Turn >= RunState.TotalTurns)
         {
             IsOver = true;
             return events;
         }
-        BeginTurn(State.Turn + 1);
-        return events;
+        var next = BeginTurn(State.Turn + 1);
+        return next.Count == 0 ? events : events.Concat(next).ToList();
     }
 
-    private void BeginTurn(int turn)
+    private IReadOnlyList<SimEvent> BeginTurn(int turn)
     {
         State.Turn = turn;
         State.Charge = State.MaxCharge;
         State.WellPlayedThisTurn = false;
-        if (turn > 1) Draw();
-    }
-
-    private void Draw()
-    {
-        if (State.Library.Count == 0) return;
-        State.Hand.Add(State.Library[^1]);
-        State.Library.RemoveAt(State.Library.Count - 1);
-    }
-
-    // ---- Task 4 seam -------------------------------------------------------------------
-    // Everything below is a stub replaced by Task 4's Resolver: it applies only the direct
-    // on-play effects the Task 3 tests need and emits no events. No triggers, no cap.
-
-    private IReadOnlyList<SimEvent> ResolvePlay(CardDef card)
-    {
-        foreach (var fx in card.OnPlay)
+        return Resolver.Resolve(State, _rng, r =>
         {
-            switch (fx.Kind)
-            {
-                case EffectKind.Draw:
-                    for (var i = 0; i < (int)fx.Amount.Value; i++) Draw();
-                    break;
-                case EffectKind.GainLife:
-                    State.Life += fx.Amount;
-                    break;
-                case EffectKind.PayLife:
-                    // Life never drops below 1.
-                    var after = State.Life - fx.Amount;
-                    State.Life = after < 1 ? (Num)1 : after;
-                    break;
-                case EffectKind.ProduceCharge:
-                    State.Charge += (int)fx.Amount.Value;
-                    break;
-            }
-        }
-        return Array.Empty<SimEvent>();
+            if (turn > 1) r.DrawCards(1);
+            r.FireTurnEdge(EventKind.TurnStart);
+        });
     }
 
-    private IReadOnlyList<SimEvent> ResolveTurnEdge(EventKind kind) => Array.Empty<SimEvent>();
+    private static int SaturatingAdd(int a, int b) => (int)Math.Min((long)a + b, int.MaxValue);
 }

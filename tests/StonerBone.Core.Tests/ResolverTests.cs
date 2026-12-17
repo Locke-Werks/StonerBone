@@ -1,0 +1,166 @@
+using StonerBone.Core.Cards;
+using StonerBone.Core.Sim;
+using static StonerBone.Core.Tests.EngineTestKit;
+
+namespace StonerBone.Core.Tests;
+
+public class ResolverTests
+{
+    [Fact]
+    public void Lifegain_engine_converts_to_damage()
+    {
+        var run = Setup(1, "conduit", "conduit");
+        var conduits = run.State.Board.Select(p => p.Uid).ToArray();
+        var events = PlayCard(run, "gain5");
+
+        Assert.Equal((Num)25, run.State.Life);
+        Assert.Equal((Num)10, run.State.Damage);
+        var dmg = events.OfType<DamageDone>().ToList();
+        Assert.Equal(new[] { conduits[0], conduits[1] }, dmg.Select(d => d.SourceUid));
+        Assert.Equal(new Num[] { 5, 10 }, dmg.Select(d => d.NewTotal));
+        Assert.Equal((Num)10, run.State.DamageByCard["conduit"]);
+        Assert.Equal((Num)5, run.State.LifeByCard["gain5"]);
+    }
+
+    [Fact]
+    public void Spark_on_play_effects_carry_the_spark_uid()
+    {
+        var run = Setup(1);
+        var events = PlayCard(run, "gain5");
+        var played = Assert.Single(events.OfType<CardPlayed>());
+        Assert.Equal("gain5", played.CardId);
+        Assert.Equal(played.Uid, Assert.Single(events.OfType<LifeChanged>()).SourceUid);
+        Assert.Empty(run.State.Board);
+        Assert.Empty(events.OfType<CardEntered>());
+    }
+
+    [Fact]
+    public void Engine_played_from_hand_enters_with_a_uid()
+    {
+        var run = Setup(1);
+        var events = PlayCard(run, "plain");
+        var entered = Assert.Single(events.OfType<CardEntered>());
+        Assert.Equal(run.State.Board[0].Uid, entered.Uid);
+        Assert.IsType<CardPlayed>(events[0]);
+        Assert.Same(entered, events[1]);
+    }
+
+    [Fact]
+    public void Copy_trigger_fires_twice()
+    {
+        var run = Setup(1, "conduit", "echo");
+        var conduit = run.State.Board[0].Uid;
+        var events = PlayCard(run, "gain5");
+
+        Assert.Equal((Num)10, run.State.Damage);
+        Assert.Equal(2, events.OfType<TriggerFired>().Count(t => t.SourceUid == conduit));
+        Assert.DoesNotContain(events, e => e is CapReached);
+    }
+
+    [Fact]
+    public void DoubleNext_doubles_the_next_effect()
+    {
+        var run = Setup(1);
+        PlayCard(run, "double_gain5");
+        Assert.Equal((Num)30, run.State.Life);
+    }
+
+    [Fact]
+    public void RandomEngine_uses_run_rng()
+    {
+        int Pick(ulong seed)
+        {
+            var run = Setup(seed, "plain", "plain", "plain", "plain", "plain", "plain");
+            PlayCard(run, "grow_random");
+            var grown = run.State.Board.Where(p => p.Bonus > 0).ToList();
+            Assert.Equal((Num)3, Assert.Single(grown).Bonus);
+            return run.State.Board.IndexOf(grown[0]);
+        }
+
+        for (ulong s = 1; s <= 5; s++) Assert.Equal(Pick(s), Pick(s));
+        var picks = Enumerable.Range(1, 30).Select(s => Pick((ulong)s)).Distinct().Count();
+        Assert.True(picks > 1, "RandomEngine picked the same engine for every seed.");
+    }
+
+    [Fact]
+    public void Infinite_loop_hits_cap_and_flags_turn()
+    {
+        var run = Setup(1, "conduit", "bloodbloom");
+        var events = PlayCard(run, "gain5");
+
+        var cap = Assert.IsType<CapReached>(events[^1]);
+        Assert.True(cap.DamageInfinite);
+        Assert.True(cap.LifeInfinite);
+        Assert.Equal(Resolver.EventCap + 1, events.Count);
+        Assert.Equal(1, run.State.DamageInfiniteTurn);
+        Assert.Equal(1, run.State.LifeInfiniteTurn);
+    }
+
+    [Fact]
+    public void Cap_flag_only_on_changed_stat()
+    {
+        var run = Setup(1, "feedback");
+        run.State.Turn = 3;
+        var events = PlayCard(run, "ping1");
+
+        var cap = Assert.IsType<CapReached>(events[^1]);
+        Assert.True(cap.DamageInfinite);
+        Assert.False(cap.LifeInfinite);
+        Assert.Equal(3, run.State.DamageInfiniteTurn);
+        Assert.Null(run.State.LifeInfiniteTurn);
+    }
+
+    [Fact]
+    public void TurnStart_triggers_resolve_on_end_turn()
+    {
+        var run = Setup(1, "drip");
+        var events = run.EndTurn();
+        Assert.Equal((Num)21, run.State.Life);
+        Assert.Contains(events, e => e is TriggerFired { On: EventKind.TurnStart });
+        Assert.Contains(events, e => e is CardDrawn { SourceUid: 0 });
+    }
+
+    // ---- Task 3 review follow-ups -------------------------------------------------------
+
+    [Fact]
+    public void CanPlay_reports_run_over_before_checking_index()
+    {
+        var run = Setup(1);
+        for (var i = 0; i < RunState.TotalTurns; i++) run.EndTurn();
+        Assert.True(run.IsOver);
+        Assert.Equal(PlayCheck.RunOver, run.CanPlay(99));
+    }
+
+    [Fact]
+    public void Huge_draw_clamps_to_library()
+    {
+        var run = Setup(1);
+        var big = C("gain5") with
+        {
+            Id = "huge_draw",
+            OnPlay = new() { new EffectDef(EffectKind.Draw, new Num(System.Numerics.BigInteger.Pow(10, 40)), TargetRule.Self) },
+        };
+        var lib = run.State.Library.Count;
+        run.State.Hand.Add(big);
+        var events = run.Play(0);
+        Assert.Empty(run.State.Library);
+        Assert.Equal(lib, events.OfType<CardDrawn>().Count());
+    }
+
+    [Fact]
+    public void Huge_charge_saturates()
+    {
+        var run = Setup(1);
+        var big = C("gain5") with
+        {
+            Id = "huge_charge",
+            OnPlay = new() { new EffectDef(EffectKind.ProduceCharge, new Num(System.Numerics.BigInteger.Pow(10, 40)), TargetRule.Self) },
+        };
+        run.State.Hand.Add(big);
+        run.Play(0);
+        Assert.Equal(int.MaxValue, run.State.Charge);
+        run.State.Hand.Add(big);
+        run.Play(0);
+        Assert.Equal(int.MaxValue, run.State.Charge);
+    }
+}
