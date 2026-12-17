@@ -80,7 +80,10 @@ public sealed partial class Resolver
     private bool _hasCur;
 
     private int _emitted;
-    private bool _capped, _damageChanged, _lifeChanged;
+    private bool _capped;
+    private int _damageLast = -1, _lifeLast = -1;   // _emitted when the stat last changed
+    private bool _damageTripped, _lifeTripped;     // the stat's own total crossed the magnitude ceiling
+    private readonly Num _damage0, _life0;
     private int _pendingDoubles;
 
     private Resolver(RunState s, Rng rng, int cap)
@@ -88,6 +91,8 @@ public sealed partial class Resolver
         _s = s;
         _rng = rng;
         _cap = cap;
+        _damage0 = s.Damage;
+        _life0 = s.Life;
         _byKind = new List<(Permanent, TriggerDef)>[Enum.GetValues<EventKind>().Length];
         for (var i = 0; i < _byKind.Length; i++) _byKind[i] = new();
         foreach (var p in s.Board) Index(p);
@@ -101,6 +106,7 @@ public sealed partial class Resolver
         var r = new Resolver(s, rng, cap);
         seed(r);
         r.Drain();
+        r.Close();
         return r._events;
     }
 
@@ -149,13 +155,32 @@ public sealed partial class Resolver
             }
             _hasCur = false;
         }
+    }
 
+    /// <summary>
+    /// Flags what went infinite and keeps the finite totals. A capped resolution flags a stat only
+    /// when that stat's own total crossed the magnitude ceiling, or it changed during the last tenth
+    /// of the resolution's events (a stat touched once early is incidental to the loop). CapReached
+    /// carries only stats that became infinite now, so a later cap on an infinite stat flags nothing.
+    /// A stat that is infinite after a capped resolution does not take that resolution's delta into
+    /// its finite total: the cap size never scores.
+    /// </summary>
+    private void Close()
+    {
         if (_capped)
         {
-            _events.Add(new CapReached(Seq(), _damageChanged, _lifeChanged));
-            if (_damageChanged) _s.DamageInfiniteTurn ??= _s.Turn;
-            if (_lifeChanged) _s.LifeInfiniteTurn ??= _s.Turn;
+            var windowStart = _emitted - Math.Max(1, _emitted / 10);
+            var damage = _damageTripped || (_damageLast >= 0 && _damageLast >= windowStart);
+            var life = _lifeTripped || (_lifeLast >= 0 && _lifeLast >= windowStart);
+            var newDamage = damage && _s.DamageInfiniteTurn is null;
+            var newLife = life && _s.LifeInfiniteTurn is null;
+            if (newDamage) _s.DamageInfiniteTurn = _s.Turn;
+            if (newLife) _s.LifeInfiniteTurn = _s.Turn;
+            _events.Add(new CapReached(Seq(), newDamage, newLife));
         }
+
+        if (!_capped || _s.DamageInfiniteTurn is null) _s.DamageFinite += _s.Damage - _damage0;
+        if (!_capped || _s.LifeInfiniteTurn is null) _s.LifeFinite += _s.Life - _life0;
     }
 
     private int Seq() => _s.NextSeq++;
@@ -165,6 +190,20 @@ public sealed partial class Resolver
     {
         if (n.Value.GetBitLength() <= MagnitudeCapBits) return false;
         _capped = true;
+        return true;
+    }
+
+    private bool DamageTooBig()
+    {
+        if (!TooBig(_s.Damage)) return false;
+        _damageTripped = true;
+        return true;
+    }
+
+    private bool LifeTooBig()
+    {
+        if (!TooBig(_s.Life)) return false;
+        _lifeTripped = true;
         return true;
     }
 

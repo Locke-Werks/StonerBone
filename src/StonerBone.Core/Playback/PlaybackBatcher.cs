@@ -14,12 +14,15 @@ public static class PlaybackBatcher
     /// <summary>
     /// Compresses an event stream into steps the UI can animate. The first <paramref name="detailLimit"/>
     /// events get one step each so the opening of a cascade is readable; after that, consecutive events
-    /// from the same source merge. Order is never changed, and a cap event is always its own step.
+    /// from the same source merge. Order is never changed. A cap that made a stat infinite is always
+    /// its own step; a cap that made nothing newly infinite is an ordinary beat.
     /// </summary>
-    public static List<PlaybackStep> Batch(IReadOnlyList<SimEvent> events, int detailLimit = 60)
+    /// <param name="known">Uid to card id for permanents already on the board, which entered in an earlier stream.</param>
+    public static List<PlaybackStep> Batch(IReadOnlyList<SimEvent> events, int detailLimit = 60,
+        IReadOnlyDictionary<int, string>? known = null)
     {
         var steps = new List<PlaybackStep>();
-        var cards = new Dictionary<int, string>();
+        var cards = known is null ? new Dictionary<int, string>() : new Dictionary<int, string>(known);
 
         var open = false;
         var runUid = 0;
@@ -42,7 +45,7 @@ public static class PlaybackBatcher
                 case TriggerFired t: uid = t.SourceUid; break;
                 case CardDrawn c: uid = c.SourceUid; break;
                 case ChargeChanged g: uid = g.SourceUid; break;
-                case CapReached: isCap = true; break;
+                case CapReached c: isCap = c.DamageInfinite || c.LifeInfinite; break;
             }
 
             if (isCap)
@@ -88,8 +91,8 @@ public static class PlaybackBatcher
 
         PlaybackStep Make(int uid, int count, Num life, Num damage)
         {
-            var cardId = cards.TryGetValue(uid, out var id) ? id : "";
-            var label = count > 1 ? $"{cardId} \u00d7{count}" : cardId;
+            var cardId = uid != 0 && cards.TryGetValue(uid, out var id) ? id : "";
+            var label = cardId.Length == 0 ? "" : count > 1 ? $"{cardId} \u00d7{count}" : cardId;
             return new PlaybackStep(uid, cardId, label, life, damage, count);
         }
     }

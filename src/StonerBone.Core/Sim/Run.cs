@@ -34,8 +34,8 @@ public sealed class Run
     {
         if (!IsOver) throw new InvalidOperationException("The run is not over.");
         return new Persist.RunResult(Seed, deckId,
-            new Persist.StatResult(State.Damage, State.DamageInfiniteTurn),
-            new Persist.StatResult(State.Life, State.LifeInfiniteTurn),
+            new Persist.StatResult(State.DamageInfiniteTurn is null ? State.Damage : State.DamageFinite, State.DamageInfiniteTurn),
+            new Persist.StatResult(State.LifeInfiniteTurn is null ? State.Life : State.LifeFinite, State.LifeInfiniteTurn),
             auto, DateTime.UtcNow);
     }
 

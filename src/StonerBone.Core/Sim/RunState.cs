@@ -40,6 +40,13 @@ public sealed class RunState
     public Dictionary<string, Num> DamageByCard { get; } = new();
     public Dictionary<string, Num> LifeByCard { get; } = new();
 
+    /// <summary>
+    /// Damage and life without the resolutions that capped while the stat was infinite. The tiebreak
+    /// between two runs infinite on the same turn compares these, so the cap size never scores.
+    /// </summary>
+    public Num DamageFinite { get; set; }
+    public Num LifeFinite { get; set; } = StartingLife;
+
     /// <summary>Turn on which damage / life hit the event cap and became Infinite.</summary>
     public int? DamageInfiniteTurn { get; set; }
     public int? LifeInfiniteTurn { get; set; }

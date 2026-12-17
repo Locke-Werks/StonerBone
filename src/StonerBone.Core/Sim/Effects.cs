@@ -60,9 +60,9 @@ public sealed partial class Resolver
                 var a = Amount(src, fx, eventAmount);
                 if (a <= 0) return;
                 _s.Life += a;
-                _lifeChanged = true;
+                _lifeLast = _emitted;
                 Credit(_s.LifeByCard, src, a);
-                if (Emit(new LifeChanged(Seq(), src.Uid, a, _s.Life)) && !TooBig(_s.Life)) Fan(EventKind.LifeGained, a);
+                if (Emit(new LifeChanged(Seq(), src.Uid, a, _s.Life)) && !LifeTooBig()) Fan(EventKind.LifeGained, a);
                 return;
             }
             case EffectKind.DealDamage:
@@ -70,9 +70,9 @@ public sealed partial class Resolver
                 var a = Amount(src, fx, eventAmount);
                 if (a <= 0) return;
                 _s.Damage += a;
-                _damageChanged = true;
+                _damageLast = _emitted;
                 Credit(_s.DamageByCard, src, a);
-                if (Emit(new DamageDone(Seq(), src.Uid, a, _s.Damage)) && !TooBig(_s.Damage)) Fan(EventKind.DamageDealt, a);
+                if (Emit(new DamageDone(Seq(), src.Uid, a, _s.Damage)) && !DamageTooBig()) Fan(EventKind.DamageDealt, a);
                 return;
             }
             case EffectKind.PayLife:
@@ -84,7 +84,7 @@ public sealed partial class Resolver
                 var delta = after - _s.Life;
                 if (delta == 0) return;
                 _s.Life = after;
-                _lifeChanged = true;
+                _lifeLast = _emitted;
                 Emit(new LifeChanged(Seq(), src.Uid, delta, _s.Life));
                 return;
             }
