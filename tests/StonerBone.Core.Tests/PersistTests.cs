@@ -105,6 +105,27 @@ public sealed class PersistTests : IDisposable
     }
 
     [Fact]
+    public void Deck_with_unusable_id_skipped_not_thrown()
+    {
+        var store = new SaveStore(_root);
+        store.SaveDeck(MakeDeck("good"));
+        File.WriteAllText(Path.Combine(_root, "decks", "evil.json"),
+            """{ "id": "../escape", "name": "Evil", "counts": { "well": 30, "spark": 30 }, "priorities": {} }""");
+
+        var loaded = store.LoadDecks(Pool);
+
+        Assert.Equal("good", Assert.Single(loaded.Decks).Id);
+        Assert.Contains(loaded.Warnings, w => w.Contains("evil.json"));
+    }
+
+    [Theory]
+    [InlineData("con", false)]
+    [InlineData("com1", false)]
+    [InlineData("deck-con", true)]
+    [InlineData("starter-machine", true)]
+    public void IsValidId_rejects_reserved_names(string id, bool ok) => Assert.Equal(ok, SaveStore.IsValidId(id));
+
+    [Fact]
     public void Best_uses_record_ordering()
     {
         var store = new SaveStore(_root);

@@ -58,6 +58,12 @@ public sealed class SaveStore
                 warnings.Add($"Skipped deck file '{file}': not a deck.");
                 continue;
             }
+            // Its records would be keyed by this id, and saving them would throw later.
+            if (!IsValidId(deck.Id))
+            {
+                warnings.Add($"Skipped deck file '{file}': id '{deck.Id}' cannot be used as a file name.");
+                continue;
+            }
 
             var counts = new Dictionary<string, int>();
             foreach (var (id, count) in deck.Counts)
@@ -135,12 +141,15 @@ public sealed class SaveStore
         "LPT0", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
     };
 
+    /// <summary>True when the id can name a deck or run file on every platform this ships to.</summary>
+    public static bool IsValidId(string? id) =>
+        !(string.IsNullOrWhiteSpace(id) || id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || id.Contains("..")
+          || id.EndsWith('.') || id.EndsWith(' ') || id.StartsWith('.')
+          || Reserved.Contains(id.Split('.')[0].Trim().ToUpperInvariant()));
+
     private static string SafeName(string id)
     {
-        if (string.IsNullOrWhiteSpace(id) || id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || id.Contains("..")
-            || id.EndsWith('.') || id.EndsWith(' ') || id.StartsWith('.')
-            || Reserved.Contains(id.Split('.')[0].Trim().ToUpperInvariant()))
-            throw new ArgumentException($"'{id}' cannot be used as a file name.", nameof(id));
+        if (!IsValidId(id)) throw new ArgumentException($"'{id}' cannot be used as a file name.", nameof(id));
         return id;
     }
 
