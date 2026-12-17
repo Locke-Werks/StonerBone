@@ -42,6 +42,7 @@ public partial class Play : Control
     private VBoxContainer _resultsBody = null!;
 
     private bool _ready, _busy, _auto, _usedAuto, _finished;
+    private int _generation; // bumped per run so a pending Auto step from an old run does nothing
     private int _chain;
     private bool _autotest;
     private string _shotDir = "";
@@ -59,8 +60,10 @@ public partial class Play : Control
             else if (a.StartsWith("--shots=")) _shotDir = a.Substring(8);
         }
         // An automated run must not touch the player's real records.
+        var testRoot = Path.Combine(Path.GetTempPath(), "StonerBone-autotest");
+        if (_autotest && Directory.Exists(testRoot)) Directory.Delete(testRoot, true); // fresh records each test run
         _store = _autotest
-            ? new SaveStore(Path.Combine(Path.GetTempPath(), "StonerBone-autotest"))
+            ? new SaveStore(testRoot)
             : new SaveStore();
         _sink = new InstantPlayback(_ => RefreshAll());
 
@@ -83,6 +86,7 @@ public partial class Play : Control
         _busy = false;
         _usedAuto = _auto;
         _finished = false;
+        _generation++;
         _chain = 0;
         _results.Visible = false;
         _status.Text = "";
@@ -137,7 +141,7 @@ public partial class Play : Control
         _board = new BoardView();
         AddChild(_board);
         Fill(_board);
-        _board.OffsetTop = 112;
+        _board.OffsetTop = 156;
         _board.OffsetLeft = 16;
         _board.OffsetRight = -16;
         _board.OffsetBottom = -372;
@@ -151,11 +155,11 @@ public partial class Play : Control
         _status.AddThemeFontSizeOverride("font_size", 30);
         _status.AddThemeColorOverride("font_color", new Color("ffb4a0"));
         AddChild(_status);
-        _status.SetAnchorsPreset(LayoutPreset.BottomWide);
+        _status.SetAnchorsPreset(LayoutPreset.TopWide);
         _status.OffsetLeft = 0;
         _status.OffsetRight = 0;
-        _status.OffsetTop = -368;
-        _status.OffsetBottom = -324;
+        _status.OffsetTop = 104;
+        _status.OffsetBottom = 152;
 
         _hand = new HandView();
         AddChild(_hand);
@@ -165,6 +169,7 @@ public partial class Play : Control
         _hand.OffsetTop = -320;
         _hand.OffsetBottom = 0;
         _hand.PlayRequested += TryPlay;
+        _hand.HoverReason += r => { if (!_busy) _status.Text = r; };
 
         // Added after the board and hand so it draws over them.
         _hud = new Hud();
@@ -261,7 +266,8 @@ public partial class Play : Control
     private void ScheduleAuto()
     {
         if (!_auto || _run == null || _run.IsOver) return;
-        GetTree().CreateTimer(AutoPause).Timeout += StepAuto;
+        var gen = _generation;
+        GetTree().CreateTimer(AutoPause).Timeout += () => { if (gen == _generation) StepAuto(); };
     }
 
     private void Route(IReadOnlyList<SimEvent> events, Action? then)

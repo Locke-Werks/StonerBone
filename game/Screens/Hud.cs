@@ -78,7 +78,7 @@ public partial class Hud : PanelContainer
     public void Refresh(RunState s, int chain)
     {
         _turn.Text = $"Turn {Math.Max(s.Turn, 1)}/{RunState.TotalTurns}";
-        _charge.Text = $"Charge {s.Charge}/{s.MaxCharge}";
+        _charge.Text = $"Charge {s.Charge:N0} (+{s.MaxCharge:N0}/turn)";
         _life.Text = "Life " + Stat(s.Life, s.LifeInfiniteTurn);
         _damage.Text = "Damage " + Stat(s.Damage, s.DamageInfiniteTurn);
         _chain.Text = $"Chain {chain:N0}";

@@ -20,6 +20,9 @@ public partial class HandView : Control
     /// <summary>Raised with the hand index on a double-click or a drop on the board.</summary>
     public event Action<int>? PlayRequested;
 
+    /// <summary>Raised with the refusal reason when a dimmed card is hovered, and "" when the hover leaves.</summary>
+    public event Action<string>? HoverReason;
+
     private readonly List<HandCard> _cards = new();
     private PackedScene _cardScene = null!;
     private CardView? _ghost;
@@ -82,6 +85,7 @@ public partial class HandView : Control
 
     internal void Hover(int index, bool on)
     {
+        if (index >= 0 && index < _cards.Count) HoverReason?.Invoke(on && !_cards[index].Playable ? _cards[index].Reason : "");
         if (on) _hovered = index;
         else if (_hovered == index) _hovered = -1;
         Layout();
@@ -142,6 +146,7 @@ public partial class HandCard : Control
 
     public int Index { get; }
     public bool Playable => _playable;
+    public string Reason { get; private set; } = "";
 
     public HandCard(HandView owner, int index, PackedScene scene, CardDef def)
     {
@@ -170,7 +175,7 @@ public partial class HandCard : Control
     public void SetPlayable(bool playable, string reason)
     {
         _playable = playable;
-        TooltipText = reason;
+        Reason = reason;
         RestoreLook();
     }
 

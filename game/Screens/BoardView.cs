@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -97,7 +98,8 @@ public partial class BoardView : PanelContainer
                 HorizontalAlignment = HorizontalAlignment.Center,
                 MouseFilter = MouseFilterEnum.Ignore,
             };
-            badge.AddThemeFontSizeOverride("font_size", text.Length > 5 ? 22 : 30);
+            // Shrink to fit rather than clip: a swell bonus can be a long Num string.
+            badge.AddThemeFontSizeOverride("font_size", Math.Clamp((int)((TileSize.X - 16) / (text.Length * 0.56f)), 12, 30));
             badge.AddThemeColorOverride("font_color", new Color("0b0c10"));
             var bg = new StyleBoxFlat { BgColor = new Color("f5d76e") };
             bg.SetCornerRadiusAll(10);
@@ -105,7 +107,6 @@ public partial class BoardView : PanelContainer
             badge.AddThemeStyleboxOverride("normal", bg);
             badge.Position = new Vector2(6, TileSize.Y * 0.32f);
             badge.Size = new Vector2(TileSize.X - 12, 42);
-            badge.ClipText = true;
             tile.AddChild(badge);
         }
         return tile;
