@@ -183,7 +183,7 @@ public partial class Play : Control
         _hand.OffsetTop = -320;
         _hand.OffsetBottom = 0;
         _hand.PlayRequested += TryPlay;
-        _hand.HoverReason += r => { if (!_busy) _status.Text = r; };
+        _hand.HoverReason += r => { if (!_busy && _leaveArmedAt == 0) _status.Text = r; };
 
         // Added after the board and hand so it draws over them.
         _hud = new Hud();
@@ -195,6 +195,7 @@ public partial class Play : Control
         _hud.EndTurnPressed += EndTurn;
         _hud.AutoToggled += OnAutoToggled;
         _hud.SpeedChosen += s => _sink.Speed = s; // honoured even while busy
+        _hud.MenuPressed += RequestLeave;
 
         var cascade = new CascadePlayback();
         AddChild(cascade);
@@ -307,12 +308,69 @@ public partial class Play : Control
         if (on) StepAuto();
     }
 
+    /// <summary>
+    /// One Auto action per stream, so each is bounded by the event cap like a manual play. Within a
+    /// turn the next action follows at once; the pause comes only after the turn ends.
+    /// </summary>
     private void StepAuto()
     {
         if (!_auto || _busy || _run == null || _run.IsOver || _deck == null) return;
         _usedAuto = true;
         var (run, deck) = (_run, _deck);
-        Route(() => AutoPlayer.PlayTurn(run, deck), ScheduleAuto);
+        var turnEnded = false;
+        Route(() =>
+        {
+            var (events, ended) = AutoPlayer.Step(run, deck);
+            turnEnded = ended;
+            return events;
+        }, () => { if (turnEnded) ScheduleAuto(); else StepAuto(); });
+    }
+
+    // ---------- Leaving a run ----------
+
+    private const double LeaveConfirmWindow = 3.0;
+    private ulong _leaveArmedAt;
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (!e.IsActionPressed("ui_cancel")) return;
+        GetViewport().SetInputAsHandled();
+        RequestLeave();
+    }
+
+    /// <summary>
+    /// Menu or Esc. A run in progress asks once in the status line, with no modal; a second press
+    /// within a few seconds abandons it. An abandoned run writes no record.
+    /// </summary>
+    private void RequestLeave()
+    {
+        var inProgress = _run != null && !_run.IsOver && !_finished;
+        var now = Time.GetTicksMsec();
+        if (inProgress && (_leaveArmedAt == 0 || now - _leaveArmedAt > LeaveConfirmWindow * 1000))
+        {
+            _leaveArmedAt = now;
+            _status.Text = "Press Menu or Esc again to abandon this run";
+            var armed = _leaveArmedAt;
+            GetTree().CreateTimer(LeaveConfirmWindow).Timeout += () =>
+            {
+                if (IsInstanceValid(this) && _leaveArmedAt == armed) { _leaveArmedAt = 0; if (_status.Text.StartsWith("Press Menu")) _status.Text = ""; }
+            };
+            return;
+        }
+        Leave();
+    }
+
+    private void Leave()
+    {
+        _generation++;
+        _sink.Cancel();
+        _run = null;
+        _auto = false;
+        _hud.SetAuto(false);
+        _busy = false;
+        _leaveArmedAt = 0;
+        if (BackRequested != null) BackRequested();
+        else GetTree().Quit();
     }
 
     private void ScheduleAuto()
@@ -349,9 +407,18 @@ public partial class Play : Control
         catch (Exception e)
         {
             GD.PushError("Resolve failed: " + e);
-            if (gen == _generation) { _busy = false; RefreshAll(); }
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
+            if (gen == _generation)
+            {
+                _busy = false;
+                _auto = false;
+                _hud.SetAuto(false);
+                _status.Text = "Something went wrong resolving that: " + e.Message;
+                RefreshAll();
+            }
             return;
         }
+        if (!IsInstanceValid(this) || !IsInsideTree()) return; // the screen was left meanwhile
         if (gen != _generation || run != _run) return; // a new run started meanwhile
         _chain = chain;
         _sink.Play(events, run.State, () =>

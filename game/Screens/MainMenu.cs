@@ -191,8 +191,8 @@ public partial class MainMenu : Control
         var scene = GD.Load<PackedScene>("res://Screens/Play.tscn");
         var play = scene.Instantiate<Play>();
         play.BackRequested = ShowMenu;
-        ShowScreen(play);          // enters the tree, so Play is ready
-        play.Start(deck);
+        play.Start(deck);          // stored until _Ready, which starts the run once
+        ShowScreen(play);
     }
 
     private void OpenDecks()

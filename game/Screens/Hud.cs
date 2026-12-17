@@ -6,19 +6,21 @@ using StonerBone.Game.Playback;
 
 namespace StonerBone.Game.Screens;
 
-/// <summary>Top bar: turn, charge, life, damage, chain, speed buttons, Auto toggle, End Turn.</summary>
+/// <summary>Top bar: turn, charge, life, damage, chain, speed buttons, Auto toggle, End Turn, Menu.</summary>
 public partial class Hud : PanelContainer
 {
     public event Action? EndTurnPressed;
     public event Action<bool>? AutoToggled;
     public event Action<PlaybackSpeed>? SpeedChosen;
+    public event Action? MenuPressed;
 
     private Label _turn = null!, _charge = null!, _life = null!, _damage = null!, _chain = null!;
-    private Button _auto = null!, _endTurn = null!;
+    private Button _auto = null!, _endTurn = null!, _menu = null!;
     private readonly Button[] _speeds = new Button[3];
 
     public Button EndTurnButton => _endTurn;
     public Button AutoButton => _auto;
+    public Button MenuButton => _menu;
 
     public override void _Ready()
     {
@@ -70,6 +72,10 @@ public partial class Hud : PanelContainer
         _endTurn.AddThemeStyleboxOverride("pressed", endHover);
         _endTurn.Pressed += () => EndTurnPressed?.Invoke();
         row.AddChild(_endTurn);
+
+        _menu = BigButton("Menu", 120);
+        _menu.Pressed += () => MenuPressed?.Invoke();
+        row.AddChild(_menu);
     }
 
     /// <summary>Sets the Auto toggle without raising AutoToggled.</summary>
