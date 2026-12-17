@@ -30,6 +30,18 @@ public sealed class Run
         return run;
     }
 
+    public Persist.RunResult ToResult(string deckId, bool auto)
+    {
+        if (!IsOver) throw new InvalidOperationException("The run is not over.");
+        return new Persist.RunResult(Seed, deckId,
+            new Persist.StatResult(State.Damage, State.DamageInfiniteTurn),
+            new Persist.StatResult(State.Life, State.LifeInfiniteTurn),
+            auto, DateTime.UtcNow);
+    }
+
+    public Persist.RunLog ToLog(string deckId, bool auto) =>
+        new(ToResult(deckId, auto), new(State.DamageByCard), new(State.LifeByCard));
+
     public PlayCheck CanPlay(int handIndex)
     {
         if (IsOver) return PlayCheck.RunOver;
