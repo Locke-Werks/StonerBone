@@ -16,6 +16,15 @@ public class RngTests
     public void Rng_different_seed_differs() =>
         Assert.NotEqual(new Rng(1).Next(int.MaxValue), new Rng(2).Next(int.MaxValue));
 
+    // Values from an independent Python implementation of SplitMix64 + xoshiro256** with the same rejection rule.
+    [Fact]
+    public void Rng_matches_reference_stream()
+    {
+        var r = new Rng(42);
+        Assert.Equal(new[] { 924769650, 790293900, 370360328, 1562688306, 1589253991 },
+            Enumerable.Range(0, 5).Select(_ => r.Next(int.MaxValue)).ToArray());
+    }
+
     [Fact]
     public void Seed_is_exposed() => Assert.Equal(12345UL, new Rng(12345).Seed);
 

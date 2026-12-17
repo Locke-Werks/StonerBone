@@ -52,7 +52,9 @@ public readonly struct Num : IComparable<Num>, IEquatable<Num>
             var group = (digits.Length - 1) / 3; // 2=M, 3=B, 4=T
             var suffix = group switch { 2 => "M", 3 => "B", _ => "T" };
             var lead = digits.Length - group * 3; // 1..3 digits before the point
-            return $"{sign}{digits[..lead]}.{digits.Substring(lead, 2)}{suffix}";
+            var decimals = 3 - lead; // keep exactly 3 significant digits
+            var frac = decimals > 0 ? "." + digits.Substring(lead, decimals) : "";
+            return $"{sign}{digits[..lead]}{frac}{suffix}";
         }
 
         var exp = digits.Length - 1;
