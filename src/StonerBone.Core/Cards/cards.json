@@ -1,0 +1,88 @@
+[
+  {
+    "id": "plain_well",
+    "name": "Plain Well",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 1,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [],
+    "rulesText": "Adds 1 to your charge each turn."
+  },
+  {
+    "id": "deep_well",
+    "name": "Deep Well",
+    "type": "Well",
+    "cost": 0,
+    "wellCharge": 3,
+    "limited": true,
+    "onPlay": [],
+    "triggers": [],
+    "rulesText": "Adds 3 to your charge each turn. Limited."
+  },
+  {
+    "id": "sip_of_life",
+    "name": "Sip of Life",
+    "type": "Spark",
+    "cost": 1,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      { "kind": "GainLife", "amount": 3, "target": "Self" }
+    ],
+    "triggers": [],
+    "rulesText": "Gain 3 life."
+  },
+  {
+    "id": "lifegain_to_damage",
+    "name": "Vital Conduit",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "LifeGained",
+        "onlyMine": true,
+        "effects": [
+          { "kind": "DealDamage", "amount": 0, "target": "Dummy", "amountFromEvent": true }
+        ]
+      }
+    ],
+    "rulesText": "Whenever you gain life, deal that much damage to the dummy."
+  },
+  {
+    "id": "card_drip",
+    "name": "Card Drip",
+    "type": "Engine",
+    "cost": 2,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [],
+    "triggers": [
+      {
+        "on": "TurnStart",
+        "onlyMine": false,
+        "effects": [
+          { "kind": "Draw", "amount": 1, "target": "Self" }
+        ]
+      }
+    ],
+    "rulesText": "At the start of each turn, draw a card."
+  },
+  {
+    "id": "spark_of_ruin",
+    "name": "Spark of Ruin",
+    "type": "Spark",
+    "cost": 1,
+    "wellCharge": 0,
+    "limited": false,
+    "onPlay": [
+      { "kind": "DealDamage", "amount": 5, "target": "Dummy" }
+    ],
+    "triggers": [],
+    "rulesText": "Deal 5 damage to the dummy."
+  }
+]

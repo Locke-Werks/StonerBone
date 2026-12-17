@@ -6,4 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Cards\cards.json" LogicalName="StonerBone.Core.Cards.cards.json" />
+  </ItemGroup>
+
 </Project>
