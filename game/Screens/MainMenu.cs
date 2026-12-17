@@ -47,6 +47,8 @@ public partial class MainMenu : Control
         BuildUi();
         SeedStarterIfEmpty();
         if (_autotest) _ = RunAutotest();
+        // An exported build cannot be told to start in Play.tscn, so route there for Play's own test.
+        else if (args.Contains("--autotest-cascade")) StartPlay(LoadSortedDecks()[0]);
     }
 
     private static void Fill(Control c)

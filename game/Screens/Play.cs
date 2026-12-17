@@ -362,6 +362,9 @@ public partial class Play : Control
 
     private void Leave()
     {
+        // A finished run whose last stream is still animating has a result to keep. Cancelling the
+        // sink drops its completion callback, so record it here first. Unfinished runs write nothing.
+        if (_run?.IsOver == true && !_finished) FinishRun();
         _generation++;
         _sink.Cancel();
         _run = null;
@@ -705,6 +708,26 @@ public partial class Play : Control
             GD.Print($"[cascade] hover {name}: preview x {r.Position.X:F0}..{r.End.X:F0} of {vw:F0}, inside {r.Position.X >= 0 && r.End.X <= vw}");
             Shot($"task-11b-hover-{name}.png");
         }
+
+        // Leaving while the final stream still animates keeps the record; abandoning a run does not.
+        var back = BackRequested;
+        BackRequested = () => { };
+        var before = _store.LoadRuns(deck.Id).Count;
+        Start(deck);
+        await Frames(3);
+        if (!_auto) await ClickButton(_hud.AutoButton);
+        while (!(_run != null && _run.IsOver && _busy && !_finished) && !_results.Visible) await Frames(1);
+        var caught = !_results.Visible;
+        RequestLeave();
+        var afterFinish = _store.LoadRuns(deck.Id).Count;
+        GD.Print($"[cascade] leave during final stream: caught mid-stream {caught}, records {before} -> {afterFinish}, kept {afterFinish == before + 1}");
+        Start(deck);
+        await Frames(3);
+        RequestLeave();
+        RequestLeave();
+        var afterAbandon = _store.LoadRuns(deck.Id).Count;
+        GD.Print($"[cascade] abandon unfinished run: records {afterFinish} -> {afterAbandon}, nothing written {afterAbandon == afterFinish}");
+        BackRequested = back;
         GetTree().Quit();
     }
 
