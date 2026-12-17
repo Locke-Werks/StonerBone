@@ -13,7 +13,7 @@
     "gain_knob": 1,
     "glow_basin": 12,
     "gratitude_cannon": 4,
-    "heartburn_siphon": 22,
+    "heartburn_siphon": 26,
     "herbal_tea": 14,
     "honey_seam": 8,
     "humming_spring": 10,
@@ -26,10 +26,10 @@
     "pulse_wasp": 10,
     "rabbit_hole": 14,
     "sip_of_sunshine": 14,
-    "static_garden": 6,
     "sugar_rush": 10,
-    "swollen_moon": 8,
+    "swollen_moon": 1,
     "third_eye_font": 1,
+    "thunder_snail": 9,
     "tumbling_avalanche": 1,
     "welcome_mat": 8
   },
@@ -46,9 +46,9 @@
     "page_turner": "First",
     "petal_counter": "First",
     "pulse_wasp": "First",
-    "static_garden": "First",
     "swollen_moon": "First",
     "third_eye_font": "First",
+    "thunder_snail": "First",
     "tumbling_avalanche": "First",
     "welcome_mat": "First"
   }

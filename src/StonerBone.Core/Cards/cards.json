@@ -73,10 +73,15 @@
         "kind": "Draw",
         "amount": 1,
         "target": "None"
+      },
+      {
+        "kind": "DealDamage",
+        "amount": 1,
+        "target": "Dummy"
       }
     ],
     "triggers": [],
-    "rulesText": "Adds 1 to your charge each turn. When played, draw 1 card."
+    "rulesText": "Adds 1 to your charge each turn. When played, draw 1 card and deal 1 damage to the Dummy."
   },
   {
     "id": "kettle_hole",
@@ -130,9 +135,15 @@
     "cost": 0,
     "wellCharge": 2,
     "limited": false,
-    "onPlay": [],
+    "onPlay": [
+      {
+        "kind": "ProduceCharge",
+        "amount": 1,
+        "target": "None"
+      }
+    ],
     "triggers": [],
-    "rulesText": "Adds 2 to your charge each turn."
+    "rulesText": "Adds 2 to your charge each turn. When played, add 1 charge."
   },
   {
     "id": "velvet_sink",
@@ -180,10 +191,15 @@
         "kind": "Draw",
         "amount": 1,
         "target": "None"
+      },
+      {
+        "kind": "GainLife",
+        "amount": 1,
+        "target": "Self"
       }
     ],
     "triggers": [],
-    "rulesText": "Adds 2 to your charge each turn. When played, draw 1 card."
+    "rulesText": "Adds 2 to your charge each turn. When played, draw 1 card and gain 1 life."
   },
   {
     "id": "hazy_fount",
@@ -192,9 +208,15 @@
     "cost": 0,
     "wellCharge": 2,
     "limited": false,
-    "onPlay": [],
+    "onPlay": [
+      {
+        "kind": "GrowSelf",
+        "amount": 1,
+        "target": "LargestEngine"
+      }
+    ],
     "triggers": [],
-    "rulesText": "Adds 2 to your charge each turn."
+    "rulesText": "Adds 2 to your charge each turn. When played, swell your Engine with the most swell by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
   },
   {
     "id": "lava_lamp_pond",
@@ -245,11 +267,17 @@
     "name": "Fuzzy Aquifer",
     "type": "Well",
     "cost": 0,
-    "wellCharge": 2,
+    "wellCharge": 1,
     "limited": false,
-    "onPlay": [],
+    "onPlay": [
+      {
+        "kind": "Dig",
+        "amount": 3,
+        "target": "None"
+      }
+    ],
     "triggers": [],
-    "rulesText": "Adds 2 to your charge each turn."
+    "rulesText": "Adds 1 to your charge each turn. When played, look at the top 3 cards of your deck and play the first non-Well there for free."
   },
   {
     "id": "snack_tidepool",
@@ -935,7 +963,7 @@
         ]
       }
     ],
-    "rulesText": "At the end of your turn, swell a random Engine of yours by 1 and swell a random Engine of yours by 1. Whenever a card enters the board (this one included), gain 1 life. (Swell adds to every amount a card uses, the swell it gives included.)"
+    "rulesText": "At the end of your turn, swell a random Engine of yours by 1 twice. Whenever a card enters the board (this one included), gain 1 life. (Swell adds to every amount a card uses, the swell it gives included.)"
   },
   {
     "id": "guestbook_ghost",
@@ -1796,6 +1824,17 @@
         "onlyMine": true,
         "effects": [
           {
+            "kind": "GrowSelf",
+            "amount": 1,
+            "target": "RandomEngine"
+          }
+        ]
+      },
+      {
+        "on": "TurnEnd",
+        "onlyMine": true,
+        "effects": [
+          {
             "kind": "GainLife",
             "amount": 1,
             "target": "Self"
@@ -1803,7 +1842,7 @@
         ]
       }
     ],
-    "rulesText": "Whenever an effect adds charge, gain 1 life."
+    "rulesText": "Whenever an effect adds charge, swell a random Engine of yours by 1. At the end of your turn, gain 1 life. (Swell adds to every amount a card uses, the swell it gives included.)"
   },
   {
     "id": "zap_ferret",
@@ -1838,19 +1877,23 @@
     "onPlay": [],
     "triggers": [
       {
-        "on": "ChargeProduced",
+        "on": "TurnStart",
         "onlyMine": true,
         "effects": [
           {
+            "kind": "ProduceCharge",
+            "amount": 1,
+            "target": "None"
+          },
+          {
             "kind": "GainLife",
-            "amount": 0,
-            "target": "Self",
-            "amountFromEvent": true
+            "amount": 1,
+            "target": "Self"
           }
         ]
       }
     ],
-    "rulesText": "Whenever an effect adds charge, gain that much life."
+    "rulesText": "At the start of your turn, add 1 charge and gain 1 life."
   },
   {
     "id": "lightning_jar",
@@ -1924,6 +1967,17 @@
         "onlyMine": true,
         "effects": [
           {
+            "kind": "GrowSelf",
+            "amount": 1,
+            "target": "RandomEngine"
+          }
+        ]
+      },
+      {
+        "on": "TurnStart",
+        "onlyMine": true,
+        "effects": [
+          {
             "kind": "GainLife",
             "amount": 2,
             "target": "Self"
@@ -1931,7 +1985,7 @@
         ]
       }
     ],
-    "rulesText": "Whenever an effect adds charge, gain 2 life."
+    "rulesText": "Whenever an effect adds charge, swell a random Engine of yours by 1. At the start of your turn, gain 2 life. (Swell adds to every amount a card uses, the swell it gives included.)"
   },
   {
     "id": "thunder_snail",
@@ -1972,12 +2026,12 @@
           {
             "kind": "GrowSelf",
             "amount": 1,
-            "target": "LargestEngine"
+            "target": "RandomEngine"
           }
         ]
       }
     ],
-    "rulesText": "Whenever an effect adds charge, swell your Engine with the most swell by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
+    "rulesText": "Whenever an effect adds charge, swell a random Engine of yours by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
   },
   {
     "id": "hum_and_glow",
@@ -1993,19 +2047,25 @@
         "onlyMine": true,
         "effects": [
           {
-            "kind": "GainLife",
-            "amount": 1,
-            "target": "Self"
-          },
-          {
             "kind": "DealDamage",
             "amount": 1,
             "target": "Dummy"
           }
         ]
+      },
+      {
+        "on": "TurnEnd",
+        "onlyMine": true,
+        "effects": [
+          {
+            "kind": "GainLife",
+            "amount": 1,
+            "target": "Self"
+          }
+        ]
       }
     ],
-    "rulesText": "Whenever an effect adds charge, gain 1 life and deal 1 damage to the Dummy."
+    "rulesText": "Whenever an effect adds charge, deal 1 damage to the Dummy. At the end of your turn, gain 1 life."
   },
   {
     "id": "mirror_bloom",
@@ -2128,7 +2188,7 @@
         ]
       }
     ],
-    "rulesText": "Whenever you gain life, deal that much damage to the Dummy and deal that much damage to the Dummy."
+    "rulesText": "Whenever you gain life, deal that much damage to the Dummy twice."
   },
   {
     "id": "swollen_moon",
@@ -2136,7 +2196,7 @@
     "type": "Engine",
     "cost": 4,
     "wellCharge": 0,
-    "limited": false,
+    "limited": true,
     "onPlay": [],
     "triggers": [
       {
@@ -2156,7 +2216,7 @@
         ]
       }
     ],
-    "rulesText": "Whenever you gain life, swell this card by 1 and deal 1 damage to the Dummy. (Swell adds to every amount a card uses, the swell it gives included.)"
+    "rulesText": "Whenever you gain life, swell this card by 1 and deal 1 damage to the Dummy. (Swell adds to every amount a card uses, the swell it gives included.) Limited."
   },
   {
     "id": "heart_gardener",
@@ -2174,12 +2234,12 @@
           {
             "kind": "GrowSelf",
             "amount": 1,
-            "target": "LargestEngine"
+            "target": "RandomEngine"
           }
         ]
       }
     ],
-    "rulesText": "Whenever you gain life, swell your Engine with the most swell by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
+    "rulesText": "Whenever you gain life, swell a random Engine of yours by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
   },
   {
     "id": "mellow_leech",
@@ -2348,7 +2408,7 @@
     "type": "Engine",
     "cost": 3,
     "wellCharge": 0,
-    "limited": false,
+    "limited": true,
     "onPlay": [],
     "triggers": [
       {
@@ -2358,7 +2418,7 @@
           {
             "kind": "GrowSelf",
             "amount": 1,
-            "target": "Self"
+            "target": "RandomEngine"
           }
         ]
       },
@@ -2368,13 +2428,13 @@
         "effects": [
           {
             "kind": "DealDamage",
-            "amount": 1,
+            "amount": 2,
             "target": "Dummy"
           }
         ]
       }
     ],
-    "rulesText": "Whenever damage is dealt to the Dummy, swell this card by 1. At the end of your turn, deal 1 damage to the Dummy. (Swell adds to every amount a card uses, the swell it gives included.)"
+    "rulesText": "Whenever damage is dealt to the Dummy, swell a random Engine of yours by 1. At the end of your turn, deal 2 damage to the Dummy. (Swell adds to every amount a card uses, the swell it gives included.) Limited."
   },
   {
     "id": "scar_gardener",
@@ -2392,24 +2452,24 @@
           {
             "kind": "GrowSelf",
             "amount": 1,
-            "target": "LargestEngine"
+            "target": "RandomEngine"
           }
         ]
       }
     ],
-    "rulesText": "Whenever damage is dealt to the Dummy, swell your Engine with the most swell by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
+    "rulesText": "Whenever damage is dealt to the Dummy, swell a random Engine of yours by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
   },
   {
     "id": "ouroboros_noodle",
     "name": "Ouroboros Noodle",
     "type": "Engine",
-    "cost": 5,
+    "cost": 8,
     "wellCharge": 0,
     "limited": true,
     "onPlay": [],
     "triggers": [
       {
-        "on": "DamageDealt",
+        "on": "ChargeProduced",
         "onlyMine": true,
         "effects": [
           {
@@ -2420,19 +2480,19 @@
         ]
       }
     ],
-    "rulesText": "Whenever damage is dealt to the Dummy, gain 1 life. Limited."
+    "rulesText": "Whenever an effect adds charge, gain 1 life. Limited."
   },
   {
     "id": "feedback_dynamo",
     "name": "Feedback Dynamo",
     "type": "Engine",
-    "cost": 5,
+    "cost": 8,
     "wellCharge": 0,
     "limited": true,
     "onPlay": [],
     "triggers": [
       {
-        "on": "DamageDealt",
+        "on": "LifeGained",
         "onlyMine": true,
         "effects": [
           {
@@ -2443,7 +2503,7 @@
         ]
       }
     ],
-    "rulesText": "Whenever damage is dealt to the Dummy, add 1 charge. Limited."
+    "rulesText": "Whenever you gain life, add 1 charge. Limited."
   },
   {
     "id": "thud_moss",
@@ -3080,7 +3140,7 @@
       }
     ],
     "triggers": [],
-    "rulesText": "Swell a random Engine of yours by 1, swell a random Engine of yours by 1 and swell a random Engine of yours by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
+    "rulesText": "3 times, swell a random Engine of yours by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
   },
   {
     "id": "fortune_cookie",
@@ -3151,7 +3211,7 @@
       }
     ],
     "triggers": [],
-    "rulesText": "Double the next amount any effect uses, double the next amount any effect uses and deal 5 damage to the Dummy."
+    "rulesText": "Multiply the next amount any effect uses by 4 and deal 5 damage to the Dummy."
   },
   {
     "id": "double_vision",
@@ -3398,7 +3458,7 @@
       }
     ],
     "triggers": [],
-    "rulesText": "Look at the top 2 cards of your deck and play the first non-Well there for free, look at the top 2 cards of your deck and play the first non-Well there for free and look at the top 2 cards of your deck and play the first non-Well there for free."
+    "rulesText": "3 times, look at the top 2 cards of your deck and play the first non-Well there for free."
   },
   {
     "id": "drowsy_epiphany",
@@ -3474,7 +3534,7 @@
       }
     ],
     "triggers": [],
-    "rulesText": "Gain 1 life, gain 1 life, gain 1 life and gain 1 life."
+    "rulesText": "4 times, gain 1 life."
   },
   {
     "id": "rain_of_pebbles",
@@ -3506,7 +3566,7 @@
       }
     ],
     "triggers": [],
-    "rulesText": "Deal 1 damage to the Dummy, deal 1 damage to the Dummy, deal 1 damage to the Dummy and deal 1 damage to the Dummy."
+    "rulesText": "4 times, deal 1 damage to the Dummy."
   },
   {
     "id": "deep_dream_dive",
@@ -3587,6 +3647,6 @@
       }
     ],
     "triggers": [],
-    "rulesText": "Double the next amount any effect uses, double the next amount any effect uses, double the next amount any effect uses and gain 4 life."
+    "rulesText": "Multiply the next amount any effect uses by 8 and gain 4 life."
   }
 ]

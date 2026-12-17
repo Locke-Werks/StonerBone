@@ -26,7 +26,7 @@ public class PoolHealthTests(ITestOutputHelper output)
         Assert.InRange(all.Count(c => c.Type == CardType.Well), 22, 28);
         Assert.InRange(all.Count(c => c.Type == CardType.Engine), 80, 90);
         Assert.InRange(all.Count(c => c.Type == CardType.Spark), 36, 44);
-        Assert.InRange(all.Count(c => c.Limited), 6, 10);
+        Assert.InRange(all.Count(c => c.Limited), 6, 12);
         Assert.True(all.Count(DrawsOrDigs) >= 30);
         Assert.All(all.Where(c => c.Type == CardType.Well), w => Assert.InRange(w.WellCharge, 1, 3));
     }
