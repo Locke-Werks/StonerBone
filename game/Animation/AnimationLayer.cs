@@ -335,13 +335,11 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         };
     }
 
-    /// <summary>Where a card's tile sits now, tracked every frame since neighbours slide.</summary>
-    private Vector2 TileCenter(string cardId)
-    {
-        var tile = _board.TileFor(cardId);
-        if (tile == null) return SourcePoint(cardId);
-        return tile.GetGlobalRect().Position + BoardView.TileExtent / 2;
-    }
+    /// <summary>
+    /// Where a card lands on its pile now: the next copy's slot in flight, the top copy once landed.
+    /// Tracked every frame since neighbours slide.
+    /// </summary>
+    private Vector2 TileCenter(string cardId, bool landed) => _board.LandPoint(cardId, landed) ?? SourcePoint(cardId);
 
     private void UpdateFlights(float dt)
     {
@@ -349,7 +347,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         {
             ref var f = ref _flights[i];
             f.T += dt;
-            var to = TileCenter(f.CardId);
+            var to = TileCenter(f.CardId, f.Landed);
             if (!f.Landed)
             {
                 var k = Math.Min(1f, f.T / Math.Max(0.001f, f.Dur));

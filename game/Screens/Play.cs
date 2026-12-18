@@ -637,6 +637,7 @@ public partial class Play : Control
         var landArmed = false;
         var drawShot = false;
         var drawArmed = -1;
+        bool boardPileShot = false, boardPileArmed = false;
         var frameNo = 0;
         var capFrames = 0;
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -726,6 +727,18 @@ public partial class Play : Control
                 {
                     GD.Print($"[cascade] draw armed at {_hand.DrawFlightProgress:F2}");
                     drawArmed = frameNo;
+                }
+                if (boardPileArmed)
+                {
+                    Shot("anim-board-pile-live.png");
+                    boardPileShot = true;
+                    boardPileArmed = false;
+                    skipNext = true;
+                }
+                else if (!boardPileShot && cascade.IsPlaying && _board.MaxSettledPile >= 3)
+                {
+                    GD.Print($"[cascade] board pile armed: largest settled pile {_board.MaxSettledPile}, copy nodes {_board.CopyNodes}");
+                    boardPileArmed = true;
                 }
                 if (!fanShot && _anim.Stack.Visible >= 5)
                 {
@@ -823,6 +836,8 @@ public partial class Play : Control
             if (!skipOk) GD.Print($"[cascade] skip attempt {attempt}: no long cascade, max steps {maxSteps}, frames {f}, auto {_auto}, speed {_sink.Speed}, turn {_run?.State.Turn}, over {_run?.IsOver}");
         }
         GD.Print($"[cascade] skip finished playback: {skipOk}");
+        GD.Print($"[cascade] live board pile shot: {boardPileShot}");
+        await BoardPileShots(deck);
 
         // Hover preview of the end cards stays inside the screen.
         _auto = false;
@@ -867,6 +882,47 @@ public partial class Play : Control
         GD.Print($"[cascade] abandon unfinished run: records {afterFinish} -> {afterAbandon}, nothing written {afterAbandon == afterFinish}");
         BackRequested = back;
         GetTree().Quit();
+    }
+
+    /// <summary>
+    /// Board piles: a group of three and one past the copy cap, then a copy landing on the three and
+    /// one lifting off, each saved a frame after it is seen.
+    /// </summary>
+    private async Task BoardPileShots(Deck deck)
+    {
+        _auto = false;
+        _hud.SetAuto(false);
+        Start(deck);
+        var s = _run!.State;
+        var perms = _pool.ById.Values.Where(c => c.Type != CardType.Spark).OrderBy(c => c.Id, StringComparer.Ordinal).ToList();
+        if (perms.Count < 3) return;
+        void Add(CardDef d, int n) { for (var k = 0; k < n; k++) s.Board.Add(new Permanent { Uid = s.NextUid++, Def = d }); }
+        Add(perms[0], 3);
+        Add(perms[1], 14);
+        Add(perms[2], 1);
+        RefreshAll();
+        await Frames(40);
+        GD.Print($"[cascade] board piles: largest {_board.MaxSettledPile}, copy nodes {_board.CopyNodes}, tiles hidden {_board.HiddenTiles}");
+        await Frames(1);
+        Shot("anim-board-piles.png");
+
+        _board.HidePending = true;
+        Add(perms[0], 1);
+        RefreshAll();
+        _board.HidePending = false;
+        _board.Reveal(perms[0].Id, false);
+        await Frames(4);
+        Shot("anim-board-pile-arrive.png");
+        await Frames(40);
+        var gone = s.Board.First(p => p.Def.Id == perms[1].Id);
+        s.Board.Remove(gone);
+        for (var k = 0; k < 8; k++) s.Board.Remove(s.Board.First(p => p.Def.Id == perms[1].Id));
+        RefreshAll();
+        await Frames(5);
+        Shot("anim-board-pile-leave.png");
+        await Frames(40);
+        GD.Print($"[cascade] board piles after: largest {_board.MaxSettledPile}, copy nodes {_board.CopyNodes}, tiles hidden {_board.HiddenTiles}, pending {_board.PendingReveal.Count}");
+        Shot("anim-board-piles-after.png");
     }
 
     /// <summary>Autotest sink: forwards every stream except one played once hold() is true, whose done never comes.</summary>
