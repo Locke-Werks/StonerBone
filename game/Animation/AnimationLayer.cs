@@ -57,6 +57,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         {
             _speed = value;
             if (_board != null && IsInstanceValid(_board)) _board.TimeScale = (float)AnimTiming.Scale(value);
+            if (_hand != null && IsInstanceValid(_hand)) _hand.TimeScale = (float)AnimTiming.Scale(value);
         }
     }
 
@@ -210,9 +211,52 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         _statFx?.Update(delta);
         if (_flightCount > 0) UpdateFlights((float)delta);
         if (_glowCount > 0) UpdateGlows((float)delta);
+        if (_drawCount > 0) RetryDraws();
     }
 
-    private void OnDraw(DrawCue c) { }
+    // ------------------------------------------------------------------ draws
+
+    // Draw cues that arrived before the hand rebuilt (it waits a frame), retried each frame. A fixed
+    // ring of card ids: no allocation per cue.
+    private const int DrawQueueSize = 16;
+    private readonly string[] _draws = new string[DrawQueueSize];
+    private int _drawHead, _drawCount;
+
+    /// <summary>Hand cards a draw cue has flown in; the autotest keys a shot off it.</summary>
+    public long DrawsRevealed { get; private set; }
+
+    /// <summary>A drawn card arcs from the deck corner into its slot while its neighbours spread.</summary>
+    private void OnDraw(DrawCue c)
+    {
+        if (_drawCount == 0 && _hand.RevealNext(c.CardId, DeckPoint)) { DrawsRevealed++; return; }
+        if (!_hand.AwaitingReveal) return;
+        // Full: dropped, and EndCue fades the card in.
+        if (_drawCount == DrawQueueSize) return;
+        _draws[(_drawHead + _drawCount++) % DrawQueueSize] = c.CardId;
+    }
+
+    private void RetryDraws()
+    {
+        while (_drawCount > 0)
+        {
+            if (!_hand.RevealNext(_draws[_drawHead], DeckPoint))
+            {
+                // Nothing will ever come for these: the rebuild ran and added no card.
+                if (!_hand.AwaitingReveal) ClearDraws();
+                return;
+            }
+            DrawsRevealed++;
+            _draws[_drawHead] = null!;
+            _drawHead = (_drawHead + 1) % DrawQueueSize;
+            _drawCount--;
+        }
+    }
+
+    private void ClearDraws()
+    {
+        Array.Clear(_draws);
+        _drawHead = _drawCount = 0;
+    }
 
     // ------------------------------------------------------------------ play flights
 
@@ -266,8 +310,15 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         var def = _defOf(c.CardId);
         var v = def != null && _flightCount < _flights.Length ? _cards.Take(def) : null;
         if (v == null) { _board.Reveal(c.CardId, false); return; }
+        // From the hand card itself, which the hand hides as the copy takes its place.
         var from = DeckPoint + new Vector2(HandView.SmallSize.X / 2, -HandView.SmallSize.Y / 2);
-        Launch(v, c.CardId, from, FlightStartScale, FlightStartScale * 1.1f, 1.6f);
+        var scale = FlightStartScale;
+        if (_hand.TakePlayed(c.CardId, out var r))
+        {
+            from = r.GetCenter();
+            scale = r.Size.X / CardView.CardSize.X;
+        }
+        Launch(v, c.CardId, from, scale, Math.Max(scale, FlightStartScale) * 1.1f, 1.6f);
     }
 
     private void Launch(CardView v, string cardId, Vector2 from, float startScale, float peakScale, float durMul)
@@ -412,6 +463,8 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
     {
         // Cues past the per-frame cap can be dropped, so anything still hidden fades in now.
         _board.RevealAll();
+        ClearDraws();
+        _hand.RevealAll();
         if (c.Skipped) { _stack.Collapse(c.TotalTriggers); return; }
         var n = Math.Max(1, _stack.Visible);
         _stack.Drain(Math.Min(0.6, AnimTiming.Drain * AnimTiming.Scale(_speed) * n));
@@ -430,6 +483,8 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         Array.Clear(_glows);
         _glowCount = 0;
         if (_board != null && IsInstanceValid(_board)) _board.RevealAll();
+        ClearDraws();
+        if (_hand != null && IsInstanceValid(_hand)) _hand.ResetMotion();
         _cards?.GiveAll();
         _fx?.GiveAll();
     }

@@ -208,7 +208,7 @@ public partial class Play : Control
 
         var cascade = new CascadePlayback();
         AddChild(cascade);
-        cascade.Attach(_hud, _board, NameOf, RefreshStatic, this, b => _board.HidePending = b);
+        cascade.Attach(_hud, _board, NameOf, RefreshStatic, this, b => _board.HidePending = _hand.HidePending = b);
         _sink = cascade;
 
         _anim = new StonerBone.Game.Animation.AnimationLayer();
@@ -630,6 +630,8 @@ public partial class Play : Control
         var enterShot = false;
         var landShot = false;
         var landArmed = false;
+        var drawShot = false;
+        var drawArmed = -1;
         var frameNo = 0;
         var capFrames = 0;
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -705,6 +707,21 @@ public partial class Play : Control
                     enterShot = true;
                     skipNext = true;
 }
+                // Shot saves the frame drawn before the one it is called in, so a draw seen mid-path
+                // this frame is saved on the next.
+                if (drawArmed >= 0)
+                {
+                    GD.Print($"[cascade] draw shot: hand {_hand.Cards.Count}, waiting {_hand.HiddenCards}, draws {_anim.DrawsRevealed}, speed {_anim.Speed}");
+                    Shot("anim-draw.png");
+                    drawShot = true;
+                    drawArmed = -1;
+                    skipNext = true;
+                }
+                else if (!drawShot && _hand.DrawFlightProgress is >= 0.3f and <= 0.75f)
+                {
+                    GD.Print($"[cascade] draw armed at {_hand.DrawFlightProgress:F2}");
+                    drawArmed = frameNo;
+                }
                 if (!fanShot && _anim.Stack.Visible >= 5)
                 {
                     Shot("anim-stack-fan.png");
@@ -737,7 +754,7 @@ public partial class Play : Control
             }
             GD.Print($"[cascade] attempt {attempt} over: damage {Hud.Stat(_run!.State.Damage, _run.State.DamageInfiniteTurn)}, life {Hud.Stat(_run.State.Life, _run.State.LifeInfiniteTurn)}");
         }
-        GD.Print($"[cascade] infinite reached: {capShot}, mid shot: {midShot}, board enter shot: {enterShot}, plays seen {_anim.PlaysSeen}");
+        GD.Print($"[cascade] infinite reached: {capShot}, mid shot: {midShot}, board enter shot: {enterShot}, plays seen {_anim.PlaysSeen}, draw shot: {drawShot}, draws revealed {_anim.DrawsRevealed}");
         GD.Print($"[cascade] main-thread work: max playback tick {maxTick:F1} ms, max Play call (board layout) {maxPlayCall:F1} ms, max hand layout {_maxHandMs:F1} ms, GC mode {System.Runtime.GCSettings.LatencyMode}, concurrent {System.Runtime.GCSettings.IsServerGC}/{AppContext.GetData("System.GC.Concurrent")}, max GC pause in a frame {maxGc:F0} ms");
         GD.Print($"[cascade] max frame while busy {maxBusy:F1} ms ({maxNote}); max frame overall {maxAll:F1} ms; mean busy {(busyFrames > 0 ? sumBusy / busyFrames : 0):F1} ms over {busyFrames} frames");
 
