@@ -32,7 +32,6 @@ public partial class HandView : Control
     private readonly List<HandCard> _cards = new();
     private readonly List<HandCard> _pending = new();
     private readonly List<HandCard> _moving = new();
-    private readonly List<HandCard> _fading = new();
     private readonly Dictionary<CardDef, Queue<HandCard>> _spare = new();
     private PackedScene _cardScene = null!;
     private CardView? _ghost;
@@ -142,7 +141,9 @@ public partial class HandView : Control
                 if (c.Alpha > 0.01f) { _removed = c; _removedRect = c.VisualRect; }
                 Drop(c, true);
             }
-        BuildFaces();
+        // A refused play removes nothing, so its captured rect must not leak into a later play.
+        if (leaving == null && _removed == null) _playedId = "";
+        // Faces are built from _Process under their own budget, measured apart from the rebuild.
         Layout();
     }
 
@@ -159,7 +160,6 @@ public partial class HandView : Control
         }
         c.StartFade(0, FadeTime * TimeScale);
         c.Fading = true;
-        _fading.Add(c);
         Track(c);
     }
 
@@ -181,9 +181,14 @@ public partial class HandView : Control
         }
     }
 
+    /// <summary>Longest BuildFaces call so far, in ms; the autotest logs it apart from the hand rebuild.</summary>
+    public double MaxFacesMs { get; set; }
+
     public override void _Process(double delta)
     {
+        var t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         BuildFaces();
+        MaxFacesMs = Math.Max(MaxFacesMs, System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds);
         if (_moving.Count > 0) UpdateMotion((float)delta);
     }
 
@@ -252,7 +257,7 @@ public partial class HandView : Control
                 if (IsInstanceValid(c))
                 {
                     c.Tracked = false;
-                    if (c.Fading) { _fading.Remove(c); c.QueueFree(); }
+                    if (c.Fading) c.QueueFree();
                     else c.ZIndex = c.Index == _hovered ? 100 : c.Index;
                 }
                 _moving[i] = _moving[^1];
@@ -263,18 +268,15 @@ public partial class HandView : Control
     }
 
     /// <summary>
-    /// Flies the next card waiting for a reveal from a global point to its slot along a curve. Matches
-    /// the def id first; a draw cue carries the card that caused the draw, so any waiting card will do
-    /// next, in draw order. False when none is waiting.
+    /// Flies the next card waiting for a reveal, in draw order, from a global point to its slot along a
+    /// curve. The cue's card id is the card that caused the draw, so it does not pick the card. False
+    /// when none is waiting.
     /// </summary>
     public bool RevealNext(string cardId, Vector2 from)
     {
         if (_pending.Count == 0) return false;
-        var at = 0;
-        for (var i = 0; i < _pending.Count; i++)
-            if (_pending[i].Def.Id == cardId) { at = i; break; }
-        var c = _pending[at];
-        _pending.RemoveAt(at);
+        var c = _pending[0];
+        _pending.RemoveAt(0);
         if (!IsInstanceValid(c)) return true;
         c.SetHidden(false);
         c.StartFlight(from - GlobalPosition - SmallSize / 2, (float)AnimTiming.Flight * TimeScale);
@@ -313,8 +315,10 @@ public partial class HandView : Control
             c.ZIndex = c.Index == _hovered ? 100 : c.Index;
         }
         _moving.Clear();
-        _fading.Clear();
+        // A card TakePlayed concealed may be reused by the next rebuild: it must come back whole.
+        if (_played != null && IsInstanceValid(_played) && !_played.Waiting) _played.SetHidden(false);
         _played = null;
+        _playedId = "";
     }
 
     /// <summary>
@@ -592,6 +596,7 @@ public partial class HandCard : Control
         _moveDur = dur;
         _moveT = 0;
         SetAlpha(0);
+        MouseFilter = MouseFilterEnum.Ignore; // no hover on a card still in the air
     }
 
     /// <summary>Advances the motion one frame; false once nothing is left to do.</summary>
@@ -634,6 +639,7 @@ public partial class HandCard : Control
         if (!_curved) return;
         _curved = false;
         Rotation = 0;
+        if (!Fading && !Waiting && _alpha > 0) MouseFilter = MouseFilterEnum.Stop;
         if (_fadeT < 0 && !Fading) SetAlpha(1);
     }
 

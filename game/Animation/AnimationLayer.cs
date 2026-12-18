@@ -216,11 +216,10 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
 
     // ------------------------------------------------------------------ draws
 
-    // Draw cues that arrived before the hand rebuilt (it waits a frame), retried each frame. A fixed
-    // ring of card ids: no allocation per cue.
+    // Draw cues that arrived before the hand rebuilt (it waits a frame), retried each frame. The hand
+    // reveals in draw order whatever the cue says, so a count is all that is kept.
     private const int DrawQueueSize = 16;
-    private readonly string[] _draws = new string[DrawQueueSize];
-    private int _drawHead, _drawCount;
+    private int _drawCount;
 
     /// <summary>Hand cards a draw cue has flown in; the autotest keys a shot off it.</summary>
     public long DrawsRevealed { get; private set; }
@@ -232,30 +231,27 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         if (!_hand.AwaitingReveal) return;
         // Full: dropped, and EndCue fades the card in.
         if (_drawCount == DrawQueueSize) return;
-        _draws[(_drawHead + _drawCount++) % DrawQueueSize] = c.CardId;
+        _drawCount++;
     }
 
     private void RetryDraws()
     {
         while (_drawCount > 0)
         {
-            if (!_hand.RevealNext(_draws[_drawHead], DeckPoint))
+            if (!_hand.RevealNext("", DeckPoint))
             {
                 // Nothing will ever come for these: the rebuild ran and added no card.
                 if (!_hand.AwaitingReveal) ClearDraws();
                 return;
             }
             DrawsRevealed++;
-            _draws[_drawHead] = null!;
-            _drawHead = (_drawHead + 1) % DrawQueueSize;
             _drawCount--;
         }
     }
 
     private void ClearDraws()
     {
-        Array.Clear(_draws);
-        _drawHead = _drawCount = 0;
+        _drawCount = 0;
     }
 
     // ------------------------------------------------------------------ play flights

@@ -755,7 +755,7 @@ public partial class Play : Control
             GD.Print($"[cascade] attempt {attempt} over: damage {Hud.Stat(_run!.State.Damage, _run.State.DamageInfiniteTurn)}, life {Hud.Stat(_run.State.Life, _run.State.LifeInfiniteTurn)}");
         }
         GD.Print($"[cascade] infinite reached: {capShot}, mid shot: {midShot}, board enter shot: {enterShot}, plays seen {_anim.PlaysSeen}, draw shot: {drawShot}, draws revealed {_anim.DrawsRevealed}");
-        GD.Print($"[cascade] main-thread work: max playback tick {maxTick:F1} ms, max Play call (board layout) {maxPlayCall:F1} ms, max hand layout {_maxHandMs:F1} ms, GC mode {System.Runtime.GCSettings.LatencyMode}, concurrent {System.Runtime.GCSettings.IsServerGC}/{AppContext.GetData("System.GC.Concurrent")}, max GC pause in a frame {maxGc:F0} ms");
+        GD.Print($"[cascade] main-thread work: max playback tick {maxTick:F1} ms, max Play call (board layout) {maxPlayCall:F1} ms, max hand layout (excluding faces) {_maxHandMs:F1} ms, max BuildFaces {_hand.MaxFacesMs:F1} ms, GC mode {System.Runtime.GCSettings.LatencyMode}, concurrent {System.Runtime.GCSettings.IsServerGC}/{AppContext.GetData("System.GC.Concurrent")}, max GC pause in a frame {maxGc:F0} ms");
         GD.Print($"[cascade] max frame while busy {maxBusy:F1} ms ({maxNote}); max frame overall {maxAll:F1} ms; mean busy {(busyFrames > 0 ? sumBusy / busyFrames : 0):F1} ms over {busyFrames} frames");
 
         // Skip mid-cascade: must finish inside the press.
@@ -764,9 +764,12 @@ public partial class Play : Control
         {
             Start(deck);
             await Frames(2);
-            for (var f = 0; f < 20000 && !_results.Visible; f++)
+            var maxSteps = 0;
+            var f = 0;
+            for (; f < 20000 && !_results.Visible && !skipOk; f++)
             {
                 await Frames(1);
+                if (cascade.IsPlaying) maxSteps = Math.Max(maxSteps, cascade.StepCount);
                 if (cascade.IsPlaying && cascade.StepCount > 150 && cascade.StepIndex > 20 && cascade.StepIndex < cascade.StepCount - 20)
                 {
                     var at = cascade.StepIndex;
@@ -782,6 +785,7 @@ public partial class Play : Control
                     break;
                 }
             }
+            if (!skipOk) GD.Print($"[cascade] skip attempt {attempt}: no long cascade, max steps {maxSteps}, frames {f}, auto {_auto}, speed {_sink.Speed}, turn {_run?.State.Turn}, over {_run?.IsOver}");
         }
         GD.Print($"[cascade] skip finished playback: {skipOk}");
 
