@@ -85,7 +85,7 @@ public partial class CascadePlayback : Control, IPlaybackSink
     private int _pendingTriggers;
     private int _lastTriggerUid = -1;
     private string _lastTriggerCard = "";
-    private bool _cancelling;
+    private bool _cancelling, _began;
 
     public PlaybackSpeed Speed
     {
@@ -287,7 +287,7 @@ public partial class CascadePlayback : Control, IPlaybackSink
         _lastTriggerUid = -1;
         _lastTriggerCard = "";
         _cuesThisFrame = 0;
-        if (Cues != null) { Cues.Speed = _speed; Cues.Cue(new BeginCue(p.Steps.Count)); }
+        if (Cues != null) { _began = true; Cues.Speed = _speed; Cues.Cue(new BeginCue(p.Steps.Count)); }
         PushHud();
     }
 
@@ -656,7 +656,8 @@ public partial class CascadePlayback : Control, IPlaybackSink
         _prep = null; // a batch still running is simply dropped
         var totalTriggers = _p is { Chain.Length: > 0 } pp ? pp.Chain[^1] : 0L;
         _p = null;
-        if (Cues != null && !_cancelling) Cues.Cue(new EndCue(_speed == PlaybackSpeed.Skip, totalTriggers));
+        var began = _began;
+        _began = false;
         HideCap();
         _floats.StopAll();
         _ticker.Visible = false;
@@ -669,6 +670,15 @@ public partial class CascadePlayback : Control, IPlaybackSink
         _pulses.Clear();
         var done = _done;
         _done = null;
-        done?.Invoke();
+        // Only after a BeginCue, so the sink never sees an End with no Begin. A throwing sink must
+        // not strand the screen without its done callback.
+        try
+        {
+            if (began && Cues != null && !_cancelling) Cues.Cue(new EndCue(_speed == PlaybackSpeed.Skip, totalTriggers));
+        }
+        finally
+        {
+            done?.Invoke();
+        }
     }
 }
