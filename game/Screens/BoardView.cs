@@ -286,7 +286,8 @@ public partial class BoardView : PanelContainer
         Activate(p);
         p.Leave = true;
         p.Hidden = false;
-        p.Fade = p.Grow = -1;
+        p.Fade = -1;
+        System.Array.Fill(p.GrowT, -1f);
         // Starting from where an unfinished entry left it: width is 1 - Ease(p) = w, so p = 1 - cbrt(w).
         // The alpha it had is kept too, so a tile caught mid fade-in fades down from there.
         p.Slot = 1 - Mathf.Pow(Mathf.Clamp(p.W, 0, 1), 1f / 3f);
@@ -317,19 +318,82 @@ public partial class BoardView : PanelContainer
         var i = p.Visible - 1;
         if (i < 0) return;
         Activate(p);
-        p.Grow = 0;
+        // Each copy keeps its own grow, so a second token on the same pile never strands the first.
+        p.GrowT[i] = 0;
         p.GrowDur = SlotTime * TimeScale;
-        p.GrowIdx = i;
         var origin = p.Tile.GetGlobalRect().Position + BoardPile.CopyOffset(i);
         var local = pivotGlobal.HasValue ? pivotGlobal.Value - origin : TileSize / 2;
-        p.Pivot = new Vector2(Mathf.Clamp(local.X, 0, TileSize.X), Mathf.Clamp(local.Y, 0, TileSize.Y));
-        SetCopy(p, i, p.Alpha[i], 0.2f);
+        p.GrowPivot[i] = new Vector2(Mathf.Clamp(local.X, 0, TileSize.X), Mathf.Clamp(local.Y, 0, TileSize.Y));
+        SetCopy(p, i, p.Alpha[i], 0.2f, p.GrowPivot[i]);
+    }
+
+    /// <summary>
+    /// Copies resting at full alpha with no grow running are put back to scale 1 at their step, so
+    /// nothing interrupted is left part way. Moving copies finish on their own.
+    /// </summary>
+    private void Normalize()
+    {
+        foreach (var p in _tiles.Values)
+        {
+            if (p.Leave || !IsInstanceValid(p.Tile)) continue;
+            for (var i = 0; i < p.Visible && i < p.Made; i++)
+                if (p.GrowT[i] < 0 && p.Alpha[i] >= 1 && p.Copies[i].Scale.X != TileScale) SetCopy(p, i, 1, 1);
+        }
+    }
+
+    /// <summary>Ends every pile motion at once: copies at scale 1 and alpha 1, edges settled. For a reset.</summary>
+    public void SettleAll()
+    {
+        RevealAll();
+        foreach (var p in _tiles.Values)
+        {
+            if (p.Leave || !IsInstanceValid(p.Tile)) continue;
+            var vis = p.Visible;
+            for (var i = 0; i < p.Made; i++)
+            {
+                p.GrowT[i] = -1;
+                p.Alpha[i] = i < vis ? 1 : 0;
+                p.Copies[i].Visible = i < vis;
+                SetCopy(p, i, p.Alpha[i], 1);
+            }
+            p.Fade = -1;
+            p.Slot = -1;
+            p.W = 1;
+            p.Tile.Modulate = Colors.White;
+            p.ExtT = -1;
+            p.Ext = p.ExtTo;
+            p.EdgeA = BoardPile.EdgeLayers(p.Shown) > 0 ? 1 : 0;
+            if (p.Edge != null) { p.Edge.Visible = p.EdgeA > 0; p.Edge.Modulate = Colors.White; }
+            if (p.Count != null) p.Count.Visible = p.EdgeA > 0;
+            if (p.Count != null) p.Count.Modulate = Colors.White;
+            ApplySize(p);
+        }
+    }
+
+    /// <summary>Pile copies not at rest (scale or alpha off 1, or hidden while shown); for the autotest.</summary>
+    public int UnsettledCopies
+    {
+        get
+        {
+            var n = 0;
+            foreach (var p in _tiles.Values)
+            {
+                if (p.Leave || !IsInstanceValid(p.Tile)) continue;
+                for (var i = 0; i < p.Visible && i < p.Made; i++)
+                {
+                    var c = p.Copies[i];
+                    if (!c.Visible || Math.Abs(c.Scale.X - TileScale) > 0.001f || c.Modulate.A < 0.999f) n++;
+                }
+            }
+            return n;
+        }
     }
 
     /// <summary>Fades in every tile and copy still waiting. Playback end and reset both call this.</summary>
     public void RevealAll()
     {
         HidePending = false;
+        Normalize();
         if (_pending.Count == 0) return;
         foreach (var id in _pending)
         {
@@ -439,7 +503,7 @@ public partial class BoardView : PanelContainer
                 {
                     if (p.Alpha[i] >= 1) continue;
                     p.Alpha[i] = Step(p.Alpha[i], dt, p.EnterDur);
-                    if (p.Grow < 0 || p.GrowIdx != i) SetCopy(p, i, p.Alpha[i], 1);
+                    if (p.GrowT[i] < 0) SetCopy(p, i, p.Alpha[i], 1);
                     else c.Modulate = new Color(1, 1, 1, p.Alpha[i]);
                     if (p.Alpha[i] < 1) busy = true;
                 }
@@ -469,16 +533,23 @@ public partial class BoardView : PanelContainer
                     p.EdgeA = want > p.EdgeA ? Math.Min(want, p.EdgeA + r) : Math.Max(want, p.EdgeA - r);
                     p.Edge.Modulate = new Color(1, 1, 1, p.EdgeA);
                     p.Edge.Visible = p.EdgeA > 0;
+                    if (p.Count != null)
+                    {
+                        p.Count.Modulate = p.Edge.Modulate;
+                        p.Count.Visible = p.Edge.Visible;
+                    }
                     busy = true;
                 }
             }
         }
-        if (p.Grow >= 0)
+        for (var i = 0; i < p.Made; i++)
         {
-            p.Grow = Step(p.Grow, dt, p.GrowDur);
-            SetCopy(p, p.GrowIdx, p.Alpha[p.GrowIdx], 0.2f + 0.8f * Ease(p.Grow), p.Pivot);
-            if (p.Grow < 1) busy = true;
-            else p.Grow = -1;
+            if (p.GrowT[i] < 0) continue;
+            if (i >= p.Visible) { p.GrowT[i] = -1; continue; }
+            p.GrowT[i] = Step(p.GrowT[i], dt, p.GrowDur);
+            SetCopy(p, i, p.Alpha[i], 0.2f + 0.8f * Ease(p.GrowT[i]), p.GrowPivot[i]);
+            if (p.GrowT[i] < 1) busy = true;
+            else p.GrowT[i] = -1;
         }
         if (size) ApplySize(p);
         return busy;
@@ -540,6 +611,7 @@ public partial class BoardView : PanelContainer
     /// <summary>The count badge and the thickened edge, for a pile showing more than its copies.</summary>
     private static void UpdateCount(BoardPile p)
     {
+        PlaceBonus(p);
         var shown = p.Shown;
         var layers = BoardPile.EdgeLayers(shown);
         if (layers > 0 && p.Edge == null)
@@ -557,7 +629,7 @@ public partial class BoardView : PanelContainer
         }
         if (shown <= BoardPile.Max)
         {
-            if (p.Count != null) p.Count.Visible = false;
+            // The badge keeps its last count and fades out with the edge in Advance.
             p.ShownCount = -1;
             return;
         }
@@ -573,7 +645,8 @@ public partial class BoardView : PanelContainer
             p.Count.AddThemeStyleboxOverride("normal", bg);
             p.Tile.AddChild(p.Count);
         }
-        p.Count.Visible = true;
+        p.Count.Visible = p.Edge!.Visible;
+        p.Count.Modulate = p.Edge.Modulate;
         if (p.ShownCount != shown)
         {
             p.ShownCount = shown;
@@ -589,6 +662,13 @@ public partial class BoardView : PanelContainer
         var top = BoardPile.CopyOffset(Math.Max(0, p.Visible - 1));
         var sz = p.Count!.GetCombinedMinimumSize();
         p.Count.Position = top + TileSize - sz - new Vector2(6, 6);
+    }
+
+    /// <summary>The bonus badge rides on the top copy rather than the bottom one.</summary>
+    private static void PlaceBonus(BoardPile p)
+    {
+        if (p.Bonus == null) return;
+        p.Bonus.Position = new Vector2(6, TileSize.Y * 0.32f) + BoardPile.CopyOffset(Math.Max(0, p.Visible - 1));
     }
 
     private static void SetBonus(BoardPile p, Num bonus)
@@ -609,11 +689,11 @@ public partial class BoardView : PanelContainer
             bg.SetCornerRadiusAll(10);
             bg.SetContentMarginAll(4);
             p.Bonus.AddThemeStyleboxOverride("normal", bg);
-            p.Bonus.Position = new Vector2(6, TileSize.Y * 0.32f);
             p.Bonus.Size = new Vector2(TileSize.X - 12, 42);
             p.Tile.AddChild(p.Bonus);
         }
         p.Bonus.Visible = true;
+        PlaceBonus(p);
         p.Bonus.Text = text;
         // Shrink to fit rather than clip: a swell bonus can be a long Num string.
         p.Bonus.AddThemeFontSizeOverride("font_size", Math.Clamp((int)((TileSize.X - 16) / (text.Length * 0.56f)), 12, 30));

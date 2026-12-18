@@ -34,8 +34,11 @@ public sealed class BoardPile
     public float Slot = -1, SlotDur, Fade = -1, FadeDur, LeaveAlpha = 1, W = 1;
     public float Ext, ExtFrom, ExtTo, ExtT = -1, ExtDur;
     public float EnterDur, LeaveDur, EdgeA;
-    public float Grow = -1, GrowDur;
-    public int GrowIdx;
+    /// <summary>Per-copy grow progress (-1 idle) and the copy-local point each grows about.</summary>
+    public readonly float[] GrowT = { -1, -1, -1, -1, -1, -1 };
+    public readonly Vector2[] GrowPivot = new Vector2[Max];
+    public float GrowDur;
+    /// <summary>Centre the whole tile shrinks about when it leaves.</summary>
     public Vector2 Pivot;
     public int ShownCount = -1;
 

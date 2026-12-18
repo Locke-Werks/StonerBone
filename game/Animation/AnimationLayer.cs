@@ -476,7 +476,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         EndFlights();
         Array.Clear(_glows);
         _glowCount = 0;
-        if (_board != null && IsInstanceValid(_board)) _board.RevealAll();
+        if (_board != null && IsInstanceValid(_board)) _board.SettleAll();
         ClearDraws();
         if (_hand != null && IsInstanceValid(_hand)) _hand.ResetMotion();
         _cards?.GiveAll();

@@ -837,6 +837,16 @@ public partial class Play : Control
         }
         GD.Print($"[cascade] skip finished playback: {skipOk}");
         GD.Print($"[cascade] live board pile shot: {boardPileShot}");
+        // After a real EndCue (the Skip above, or a later turn), once the board has had 75 quiet frames.
+        var quiet = 0;
+        for (var f = 0; f < 3000 && quiet < 75; f++)
+        {
+            await Frames(1);
+            quiet = cascade.IsPlaying ? 0 : quiet + 1;
+        }
+        var afterEnd = _board.UnsettledCopies;
+        GD.Print($"[cascade] board copies after EndCue: quiet frames {quiet}, unsettled {afterEnd}, pending {_board.PendingReveal.Count}, ok {afterEnd == 0}");
+        if (afterEnd != 0) GD.PrintErr("[cascade] board pile copies not at rest after EndCue");
         await BoardPileShots(deck);
 
         // Hover preview of the end cards stays inside the screen.
@@ -923,6 +933,26 @@ public partial class Play : Control
         await Frames(40);
         GD.Print($"[cascade] board piles after: largest {_board.MaxSettledPile}, copy nodes {_board.CopyNodes}, tiles hidden {_board.HiddenTiles}, pending {_board.PendingReveal.Count}");
         Shot("anim-board-piles-after.png");
+
+        // Two token grows on one pile a frame apart, cut short by the end of playback: both copies
+        // must still finish at full size and alpha.
+        _board.HidePending = true;
+        Add(perms[2], 2);
+        RefreshAll();
+        _board.HidePending = false;
+        var src = _board.GetGlobalRect().GetCenter();
+        _board.Reveal(perms[2].Id, true, src);
+        await Frames(2);
+        _board.Reveal(perms[2].Id, true, src);
+        await Frames(1);
+        _board.RevealAll();
+        await Frames(75);
+        var kinds = s.Board.Select(p => p.Def.Id).Distinct().Count();
+        var unsettled = _board.UnsettledCopies;
+        var ok = unsettled == 0 && _board.PendingReveal.Count == 0 && _board.CopyNodes <= BoardPile.Max * kinds;
+        GD.Print($"[cascade] board piles settle: double grow then end, unsettled copies {unsettled}, pending {_board.PendingReveal.Count}, copy nodes {_board.CopyNodes} of max {BoardPile.Max * kinds}, ok {ok}");
+        if (!ok) GD.PrintErr("[cascade] board pile copies not at rest after the end of playback");
+        Shot("anim-board-pile-grow-settled.png");
     }
 
     /// <summary>Autotest sink: forwards every stream except one played once hold() is true, whose done never comes.</summary>

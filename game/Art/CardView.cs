@@ -66,6 +66,7 @@ public partial class CardView : Control
         _rules.Size = new Vector2(292, 144);
         _rules.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _rules.VerticalAlignment = VerticalAlignment.Top;
+        _rules.ClipText = true;
         AddChild(_rules);
 
         if (_pending != null) Bind(_pending);
@@ -96,5 +97,21 @@ public partial class CardView : Control
         _type.Text = def.Limited ? $"{def.Type} - Limited" : def.Type.ToString();
         _type.AddThemeColorOverride("font_color", p.C);
         _rules.Text = def.RulesText;
+        _rules.AddThemeFontSizeOverride("font_size", RulesSize(def.RulesText.Length));
+    }
+
+    /// <summary>
+    /// Largest rules font (22 down to 14) whose estimated wrapped lines fit the 292x144 body, so long
+    /// text shrinks instead of running past the frame. An estimate by length: no text shaping per bind.
+    /// </summary>
+    private static int RulesSize(int chars)
+    {
+        for (var s = 22; s > 14; s--)
+        {
+            var perLine = 292f / (s * 0.52f);
+            var lines = 144f / (s * 1.4f);
+            if (chars * 1.12f / perLine <= Mathf.Floor(lines)) return s;
+        }
+        return 14;
     }
 }
