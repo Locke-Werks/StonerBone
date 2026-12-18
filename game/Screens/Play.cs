@@ -82,6 +82,15 @@ public partial class Play : Control
         else if (_autotestCascade) _ = RunCascadeAutotest();
     }
 
+    private StonerBone.Game.Animation.AnimationLayer _anim = null!;
+
+    private CardDef? DefOf(string cardId)
+    {
+        if (_pool.ById.TryGetValue(cardId, out var d)) return d;
+        if (_run != null && _run.State.TokenDefs.TryGetValue(cardId, out var t)) return t;
+        return null;
+    }
+
     private string NameOf(string cardId)
     {
         if (_pool.ById.TryGetValue(cardId, out var d)) return d.Name;
@@ -202,13 +211,23 @@ public partial class Play : Control
         cascade.Attach(_hud, _board, NameOf, RefreshStatic, this);
         _sink = cascade;
 
+        _anim = new StonerBone.Game.Animation.AnimationLayer();
+        AddChild(_anim);
+        _anim.Attach(_hud, _board, _hand, DefOf);
+        cascade.Cues = _anim;
+        _hud.SpeedChosen += s => _anim.Speed = s;
+
         BuildResults();
     }
 
     private void BuildResults()
     {
-        _results = new Control { Visible = false, ZIndex = 300 };
-        AddChild(_results);
+        // Its own canvas layer above the animation layer (5), so card flights never cover the results.
+        // A CanvasLayer stops theme inheritance, so the screen's theme is passed down by hand.
+        var resultsLayer = new CanvasLayer { Layer = 6 };
+        AddChild(resultsLayer);
+        _results = new Control { Visible = false, ZIndex = 300, Theme = Theme };
+        resultsLayer.AddChild(_results);
         Fill(_results);
 
         var dim = new ColorRect { Color = new Color(0, 0, 0, 0.72f) };
