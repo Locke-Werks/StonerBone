@@ -18,4 +18,7 @@ public static class Curves
 
     /// <summary>The same curve Tween's Sine InOut uses, for per-frame updates.</summary>
     public static float SineInOut(float t) => -(Mathf.Cos(Mathf.Pi * t) - 1) / 2;
+
+    /// <summary>The curve Tween's Sine In uses: slow start, full speed at the end.</summary>
+    public static float SineIn(float t) => 1f - Mathf.Cos(t * Mathf.Pi / 2);
 }

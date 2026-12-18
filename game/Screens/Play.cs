@@ -619,13 +619,18 @@ public partial class Play : Control
         var cascade = (CascadePlayback)_sink;
         var deck = LoadStarter();
         await Frames(10);
-        await ClickButton(_hud.SpeedButton(PlaybackSpeed.Fast));
+        // Starts at 1x for the trail shot, then switches to Fast for everything else.
+        await ClickButton(_hud.SpeedButton(PlaybackSpeed.Normal));
         GD.Print($"[cascade] speed {_sink.Speed}");
+        var normalFrames = 0;
 
         double maxBusy = 0, maxAll = 0, sumBusy = 0;
         long busyFrames = 0;
         string maxNote = "";
         bool midShot = false, capShot = false, hudShot = false, fanShot = false, pileShot = false, hitShot = false;
+        bool trailShot = false, trailArmed = false, faceShot = false, faceArmed = false;
+        long faceAt = 0;
+        float maxFlare = 0;
         var hitSeenFrame = -1;
         var enterShot = false;
         var landShot = false;
@@ -728,6 +733,35 @@ public partial class Play : Control
                     fanShot = true;
                     skipNext = true;
                 }
+                maxFlare = Math.Max(maxFlare, _anim.Stack.MaxFlareLevel);
+                // Both armed one frame ahead: Shot saves the frame already drawn.
+                if (trailArmed)
+                {
+                    Shot("anim-trail-curve.png");
+                    trailShot = true;
+                    trailArmed = false;
+                    skipNext = true;
+                }
+                if (_anim.Speed == PlaybackSpeed.Normal && !trailArmed && (trailShot || ++normalFrames > 1200))
+                {
+                    _hud.SpeedButton(PlaybackSpeed.Fast).EmitSignal(BaseButton.SignalName.Pressed);
+                    GD.Print($"[cascade] speed {_sink.Speed} after the 1x trail shot ({trailShot})");
+                }
+                else if (!trailShot && _anim.Speed == PlaybackSpeed.Normal && _anim.Stack.TrailMidFlight) trailArmed = true;
+                if (faceArmed && !_anim.Stack.FaceShowing) faceArmed = false;
+                if (faceArmed)
+                {
+                    GD.Print($"[cascade] pile face shot: pending {_anim.Stack.Pending}, pile mode {_anim.Stack.PileMode}");
+                    Shot("anim-pile-face.png");
+                    faceShot = true;
+                    faceArmed = false;
+                    skipNext = true;
+                }
+                else if (!faceShot && _anim.Stack.PileMode && _anim.Stack.FaceShowing && _anim.Stack.Pending > 200)
+                {
+                    if (faceAt == 0) faceAt = frameNo;
+                    else if (frameNo - faceAt > 30) faceArmed = true;
+                }
                 if (!pileShot && _anim.Stack.Pending > 8)
                 {
                     Shot("anim-stack-pile.png");
@@ -754,6 +788,7 @@ public partial class Play : Control
             }
             GD.Print($"[cascade] attempt {attempt} over: damage {Hud.Stat(_run!.State.Damage, _run.State.DamageInfiniteTurn)}, life {Hud.Stat(_run.State.Life, _run.State.LifeInfiniteTurn)}");
         }
+        GD.Print($"[cascade] trail shot: {trailShot}, pile face shot: {faceShot}, max source flare level {maxFlare:F2}");
         GD.Print($"[cascade] infinite reached: {capShot}, mid shot: {midShot}, board enter shot: {enterShot}, plays seen {_anim.PlaysSeen}, draw shot: {drawShot}, draws revealed {_anim.DrawsRevealed}");
         GD.Print($"[cascade] main-thread work: max playback tick {maxTick:F1} ms, max Play call (board layout) {maxPlayCall:F1} ms, max hand layout (excluding faces) {_maxHandMs:F1} ms, max BuildFaces {_hand.MaxFacesMs:F1} ms, GC mode {System.Runtime.GCSettings.LatencyMode}, concurrent {System.Runtime.GCSettings.IsServerGC}/{AppContext.GetData("System.GC.Concurrent")}, max GC pause in a frame {maxGc:F0} ms");
         GD.Print($"[cascade] max frame while busy {maxBusy:F1} ms ({maxNote}); max frame overall {maxAll:F1} ms; mean busy {(busyFrames > 0 ? sumBusy / busyFrames : 0):F1} ms over {busyFrames} frames");

@@ -62,6 +62,7 @@ public partial class StackView : Control
         _pileFrame.SetBorderWidthAll(4);
         _pileFrame.SetCornerRadiusAll(16);
 
+        // Stays under the pile's face card (PileZ + 1): its shadow would tint the face if drawn over it.
         _pileGlow = new Panel { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         _pileGlow.AddThemeStyleboxOverride("panel", _pileFrame);
         AddChild(_pileGlow);
@@ -152,9 +153,10 @@ public partial class StackView : Control
     public void Push(CardDef? def, Vector2 from)
     {
         Flare(from, new Color(1f, 0.82f, 0.4f), 1.0f);
+        if (def != null) _nextFace = def;
         if (PileMode || def == null)
         {
-            Beam(from, PileCenter, new Color(1f, 0.82f, 0.4f), AnimTiming.Flight * Speed);
+            Beam(from, PileCenter, new Color(1f, 0.82f, 0.4f), AnimTiming.Flight * Speed, false);
             SetOverflow(_pending + 1);
             return;
         }
@@ -164,7 +166,7 @@ public partial class StackView : Control
         if (v == null)
         {
             // Every copy is in the air: the trigger still counts, it just lands as pile thickness.
-            Beam(from, PileCenter, new Color(1f, 0.82f, 0.4f), AnimTiming.Flight * Speed);
+            Beam(from, PileCenter, new Color(1f, 0.82f, 0.4f), AnimTiming.Flight * Speed, false);
             SetOverflow(_pending + 1);
             return;
         }
@@ -186,7 +188,7 @@ public partial class StackView : Control
 
         // The streak runs on its own tween so a card whose flight is cut short by a settle still
         // hands its streak back.
-        Trail(from, ctrl, to, new Color(1f, 0.82f, 0.4f, 0.85f), flight, false);
+        Trail(from, ctrl, to, new Color(1f, 0.82f, 0.4f, 0.85f), (float)flight, false);
 
         var tw = Track(v);
         tw.SetParallel();
@@ -310,6 +312,7 @@ public partial class StackView : Control
         _pileTarget = 0;
         _pileShift = 0;
         PileMode = false;
+        ClearEffects();
         ApplyPile();
         SetProcess(false);
     }
@@ -383,66 +386,331 @@ public partial class StackView : Control
         tw.TweenCallback(Callable.From(() => _layer.Effects.Give(g)));
     }
 
+    // ------------------------------------------------------------------ per-frame effects
+    //
+    // Flares, trails, bursts and the pile face advance in _Process over fixed arrays, so a trigger
+    // costs no tween, closure or resource: only pooled nodes move.
+
+    private const int FlareSlots = 10;
+    private const float FlareGain = 0.5f, FlareAlpha = 0.5f, FlareDecay = 2.4f, FlareBase = 150f;
+    private const int TrailPoints = 16;
+    private const float TrailWindow = 0.38f, TrailWidth = 16f;
+    private const float FaceSwapGap = 0.12f, FaceFlip = 0.14f;
+    // Floors in real seconds, so Fast still reads as a card being swapped rather than a flicker.
+    private const float FaceMinHold = 0.1f, FaceMinFlip = 0.08f;
+
+    private struct FlareSlot
+    {
+        public Glow? Glow;
+        public Vector2 At;
+        public float Size, Level;
+        public Color Tint;
+    }
+
+    private struct TrailState
+    {
+        public Line2D Line;
+        public Vector2 From, Ctrl, To;
+        public Color Tint;
+        public float T, Dur;
+        public bool Burst, Arrived;
+    }
+
+    private struct BurstState
+    {
+        public SparkBurst Sparks;
+        public float T, Dur;
+    }
+
+    private readonly FlareSlot[] _flares = new FlareSlot[FlareSlots];
+    private readonly TrailState[] _trails = new TrailState[EffectPool.StreakCount];
+    private readonly BurstState[] _bursts = new BurstState[EffectPool.SparkCount];
+    private int _trailCount, _burstCount, _flareCount;
+    private float _bend = 1f;
+
+    // Shared by every streak: thin and clear at the tail, full width and opaque at the head.
+    private readonly Curve _trailWidth = MakeTrailWidth();
+    private readonly Gradient _trailFade = MakeTrailFade();
+
+    private CardView? _face;
+    private CardDef? _faceDef, _nextFace;
+    private float _faceSince, _flip = -1f;
+
+    /// <summary>True while a trail's head is between a third and three quarters of its path; for the autotest.</summary>
+    public bool TrailMidFlight
+    {
+        get
+        {
+            for (var i = 0; i < _trailCount; i++)
+            {
+                var u = _trails[i].T / Math.Max(0.001f, _trails[i].Dur);
+                if (u is >= 0.35f and <= 0.75f && _trails[i].Dur >= 0.2f) return true;
+            }
+            return false;
+        }
+    }
+
+    /// <summary>True when the pile's front card shows a face at full opacity and is not mid flip; for the autotest.</summary>
+    public bool FaceShowing => _face != null && _pileAlpha >= 1f && _flip < 0f;
+
+    /// <summary>Brightest source flare level, never above 1; for the autotest.</summary>
+    public float MaxFlareLevel
+    {
+        get
+        {
+            var m = 0f;
+            for (var i = 0; i < FlareSlots; i++) m = Math.Max(m, _flares[i].Level);
+            return m;
+        }
+    }
+
+    private static Curve MakeTrailWidth()
+    {
+        var c = new Curve();
+        c.AddPoint(new Vector2(0f, 0.08f));
+        c.AddPoint(new Vector2(0.7f, 0.7f));
+        c.AddPoint(new Vector2(1f, 1f));
+        return c;
+    }
+
+    private static Gradient MakeTrailFade()
+    {
+        var g = new Gradient();
+        g.SetColor(0, new Color(1, 1, 1, 0));
+        g.SetColor(1, new Color(1, 1, 1, 1));
+        return g;
+    }
+
+    /// <summary>
+    /// A source glow. Each slot belongs to one spot on screen; firing again raises its level toward
+    /// 1 instead of stacking another additive blob, and the level decays every frame.
+    /// </summary>
     private void Flare(Vector2 at, Color tint, float size)
     {
-        var g = _layer.Effects.TakeGlow();
-        if (g == null) return;
-        var s = new Vector2(150, 150) * size;
+        var free = -1;
+        var weakest = -1;
+        for (var i = 0; i < FlareSlots; i++)
+        {
+            ref var s = ref _flares[i];
+            if (s.Glow == null) { if (free < 0) free = i; continue; }
+            if (s.At.DistanceSquaredTo(at) < 900f)
+            {
+                s.Level += (1f - s.Level) * FlareGain;
+                s.Tint = tint;
+                s.Size = Math.Max(s.Size, size);
+                SetProcess(true);
+                return;
+            }
+            if (weakest < 0 || s.Level < _flares[weakest].Level) weakest = i;
+        }
+        var slot = free >= 0 ? free : weakest;
+        if (slot < 0) return;
+        ref var f = ref _flares[slot];
+        if (f.Glow == null)
+        {
+            f.Glow = _layer.Effects.TakeGlow();
+            if (f.Glow == null) return;
+            f.Glow.ZIndex = FanZ + MaxVisible + 3;
+            f.Glow.ZAsRelative = false;
+            _flareCount++;
+        }
+        f.At = at;
+        f.Tint = tint;
+        f.Size = size;
+        f.Level = FlareGain;
+        ApplyFlare(ref f);
+        SetProcess(true);
+    }
+
+    private static void ApplyFlare(ref FlareSlot f)
+    {
+        var g = f.Glow!;
+        var side = FlareBase * f.Size * (0.7f + 0.4f * f.Level);
+        var s = new Vector2(side, side);
         g.Size = s;
         g.PivotOffset = s / 2;
-        g.Position = at - s / 2;
-        g.ZIndex = FanZ + MaxVisible + 3;
-        g.ZAsRelative = false;
-        g.Modulate = new Color(tint, 0.95f);
-        g.Scale = Vector2.One * 0.5f;
-        var d = AnimTiming.Land * Speed * 2;
-        var tw = _layer.NewTween();
-        tw.SetParallel();
-        tw.TweenProperty(g, "scale", Vector2.One * 1.3f, d);
-        tw.TweenProperty(g, "modulate:a", 0f, d);
-        tw.Chain().TweenCallback(Callable.From(() => _layer.Effects.Give(g)));
+        g.Position = f.At - s / 2;
+        g.Modulate = new Color(f.Tint, FlareAlpha * f.Level);
     }
 
-    private void Beam(Vector2 from, Vector2 to, Color tint, double dur)
+    private void UpdateFlares(float dt)
     {
-        var ctrl = (from + to) / 2 + new Vector2(0, -Mathf.Max(60f, from.DistanceTo(to) * 0.2f));
-        Trail(from, ctrl, to, new Color(tint, 0.9f), dur, true);
+        var decay = dt * FlareDecay / (float)Speed;
+        for (var i = 0; i < FlareSlots; i++)
+        {
+            ref var f = ref _flares[i];
+            if (f.Glow == null) continue;
+            f.Level -= decay;
+            if (f.Level > 0f) { ApplyFlare(ref f); continue; }
+            _layer.Effects.Give(f.Glow);
+            f = default;
+            _flareCount--;
+        }
     }
 
-    /// <summary>A streak whose head runs along the arc with its tail a little behind.</summary>
-    private void Trail(Vector2 from, Vector2 ctrl, Vector2 to, Color tint, double dur, bool burst)
+    private void Beam(Vector2 from, Vector2 to, Color tint, double dur, bool burst = true)
     {
-        var l = _layer.Effects.TakeStreak();
+        // Alternate the sideways bow so a run of beams between the same two points fans out.
+        var d = to - from;
+        var len = d.Length();
+        var side = len > 1f ? new Vector2(-d.Y, d.X) / len : Vector2.Zero;
+        _bend = -_bend;
+        var ctrl = (from + to) / 2 + new Vector2(0, -Mathf.Max(90f, len * 0.3f)) + side * (len * 0.12f * _bend);
+        Trail(from, ctrl, to, new Color(tint, 0.9f), (float)dur, burst);
+    }
+
+    /// <summary>A tapered streak whose head runs along the arc with its tail a fixed span of the path behind.</summary>
+    private void Trail(Vector2 from, Vector2 ctrl, Vector2 to, Color tint, float dur, bool burst)
+    {
+        var l = _trailCount < _trails.Length ? _layer.Effects.TakeStreak() : null;
         if (l == null) { if (burst) Burst(to, tint); return; }
+        // Pooled streaks start with two points; the first use grows them once to the full count.
+        if (l.GetPointCount() != TrailPoints)
+        {
+            l.ClearPoints();
+            for (var i = 0; i < TrailPoints; i++) l.AddPoint(from);
+        }
+        l.WidthCurve = _trailWidth;
+        l.Gradient = _trailFade;
+        l.Width = TrailWidth;
+        l.JointMode = Line2D.LineJointMode.Round;
         l.ZIndex = FanZ + MaxVisible + 2;
         l.ZAsRelative = false;
-        l.DefaultColor = tint;
-        l.SetPointPosition(0, from);
-        l.SetPointPosition(1, from);
-        var tw = _layer.NewTween();
-        tw.TweenMethod(Callable.From<float>(t =>
+        l.Modulate = tint;
+        for (var i = 0; i < TrailPoints; i++) l.SetPointPosition(i, from);
+        _trails[_trailCount++] = new TrailState { Line = l, From = from, Ctrl = ctrl, To = to, Tint = tint, Dur = Math.Max(0.02f, dur), Burst = burst };
+        SetProcess(true);
+    }
+
+    private void UpdateTrails(float dt)
+    {
+        for (var i = 0; i < _trailCount; i++)
         {
-            l.SetPointPosition(0, Curves.Bezier(from, ctrl, to, Mathf.Max(0f, t - 0.35f)));
-            l.SetPointPosition(1, Curves.Bezier(from, ctrl, to, t));
-        }), 0f, 1f, dur).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.In);
-        tw.TweenCallback(Callable.From(() =>
-        {
-            _layer.Effects.Give(l);
-            if (burst) Burst(to, tint);
-        }));
+            ref var s = ref _trails[i];
+            s.T += dt;
+            var u = s.T / s.Dur;
+            var head = Curves.SineIn(Math.Min(1f, u));
+            var tail = Curves.SineIn(Mathf.Clamp(u - TrailWindow, 0f, 1f));
+            var last = TrailPoints - 1;
+            for (var p = 0; p <= last; p++)
+                s.Line.SetPointPosition(p, Curves.Bezier(s.From, s.Ctrl, s.To, tail + (head - tail) * p / last));
+            if (u >= 1f && !s.Arrived)
+            {
+                s.Arrived = true;
+                if (s.Burst) Burst(s.To, s.Tint);
+            }
+            if (u < 1f + TrailWindow) continue;
+            _layer.Effects.Give(s.Line);
+            _trails[i] = _trails[--_trailCount];
+            _trails[_trailCount] = default;
+            i--;
+        }
     }
 
     private void Burst(Vector2 at, Color tint)
     {
+        if (_burstCount == _bursts.Length) return;
         var s = _layer.Effects.TakeSparks();
         if (s == null) return;
         s.Position = at;
         s.Tint = tint;
         s.ZIndex = FanZ + MaxVisible + 3;
         s.ZAsRelative = false;
-        var tw = _layer.NewTween();
-        tw.TweenProperty(s, "Progress", 0.999f, AnimTiming.Resolve * Speed);
-        tw.TweenCallback(Callable.From(() => _layer.Effects.Give(s)));
+        _bursts[_burstCount++] = new BurstState { Sparks = s, Dur = (float)(AnimTiming.Resolve * Speed) };
+        SetProcess(true);
+    }
+
+    private void UpdateBursts(float dt)
+    {
+        for (var i = 0; i < _burstCount; i++)
+        {
+            ref var b = ref _bursts[i];
+            b.T += dt;
+            var k = b.T / Math.Max(0.001f, b.Dur);
+            if (k < 1f) { b.Sparks.Progress = k; continue; }
+            _layer.Effects.Give(b.Sparks);
+            _bursts[i] = _bursts[--_burstCount];
+            _bursts[_burstCount] = default;
+            i--;
+        }
+    }
+
+    /// <summary>
+    /// The pile's front card shows the face of the card that fired last. A swap is a quick flip,
+    /// no more often than every FaceSwapGap at 1x, so a fast loop reads as a card, not a strobe.
+    /// </summary>
+    private void UpdateFace(float dt)
+    {
+        _faceSince += dt;
+        if (_pileAlpha <= 0f)
+        {
+            ReleaseFace();
+            if (_pileTarget <= 0f) _nextFace = null;
+            return;
+        }
+        var speed = (float)Speed;
+        if (_face == null)
+        {
+            if (_nextFace == null) return;
+            _face = _layer.Cards.Take(_nextFace);
+            if (_face == null) return;
+            _faceDef = _nextFace;
+            _face.ZIndex = PileZ + 1;
+            _face.ZAsRelative = false;
+            // Enters at the flip's edge-on midpoint and turns to face the viewer.
+            _flip = 0.5f;
+            _faceSince = 0f;
+        }
+        else if (_flip < 0f && !ReferenceEquals(_nextFace, _faceDef) && _nextFace != null && _faceSince >= Math.Max(FaceSwapGap * speed, FaceMinHold))
+        {
+            _flip = 0f;
+        }
+
+        if (_flip >= 0f)
+        {
+            var was = _flip;
+            _flip += dt / Math.Max(FaceFlip * speed, FaceMinFlip);
+            if (was < 0.5f && _flip >= 0.5f && _nextFace != null && !ReferenceEquals(_nextFace, _faceDef))
+            {
+                // Edge-on: give the copy back and take one bound to the new card in its place.
+                _layer.Cards.Give(_face);
+                _face = _layer.Cards.Take(_nextFace);
+                if (_face == null) { _faceDef = null; _flip = -1f; return; }
+                _faceDef = _nextFace;
+                _face.ZIndex = PileZ + 1;
+                _face.ZAsRelative = false;
+                _faceSince = 0f;
+            }
+            // The hold before the next swap counts from the moment this face is fully turned.
+            if (_flip >= 1f) { _flip = -1f; _faceSince = 0f; }
+        }
+
+        var sx = _flip >= 0f ? Math.Abs(1f - 2f * _flip) : 1f;
+        var scale = CardScale;
+        _face.Scale = new Vector2(scale * Math.Max(0.02f, sx), scale);
+        _face.Position = TopLeftFor(PileCenter + new Vector2(_pileShift, 0));
+        _face.Modulate = new Color(1, 1, 1, _pileAlpha);
+    }
+
+    private void ReleaseFace()
+    {
+        if (_face != null) _layer.Cards.Give(_face);
+        _face = null;
+        _faceDef = null;
+        _flip = -1f;
+    }
+
+    private void ClearEffects()
+    {
+        // The layer hands every pooled node back after Clear; this only forgets them.
+        Array.Clear(_flares);
+        Array.Clear(_trails);
+        Array.Clear(_bursts);
+        _flareCount = _trailCount = _burstCount = 0;
+        _face = null;
+        _faceDef = null;
+        _nextFace = null;
+        _flip = -1f;
     }
 
     public override void _Ready() => SetProcess(false);
@@ -455,7 +723,13 @@ public partial class StackView : Control
         var step = (float)delta * 5f;
         _pileAlpha = _pileAlpha < _pileTarget ? Mathf.Min(_pileTarget, _pileAlpha + step) : Mathf.Max(_pileTarget, _pileAlpha - step);
         ApplyPile();
-        if (_shown == target && _pileAlpha == _pileTarget) SetProcess(false);
+        var dt = (float)delta;
+        if (_flareCount > 0) UpdateFlares(dt);
+        if (_trailCount > 0) UpdateTrails(dt);
+        if (_burstCount > 0) UpdateBursts(dt);
+        UpdateFace(dt);
+        var busy = _flareCount > 0 || _trailCount > 0 || _burstCount > 0 || _face != null || (_nextFace != null && _pileAlpha > 0f);
+        if (_shown == target && _pileAlpha == _pileTarget && !busy) SetProcess(false);
     }
 
     private long _lastText = -1;
