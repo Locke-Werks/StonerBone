@@ -72,9 +72,9 @@ jobs:
             -replace '^application/file_version=.*$', "application/file_version=`"$v4`"" `
             -replace '^application/product_version=.*$', "application/product_version=`"$v4`"" |
             Set-Content game/export_presets.cfg
-          if (-not (Select-String installer/installer.toml -SimpleMatch "version      = `"$v`"")) { throw "installer version not stamped" }
+          if (-not (Select-String -Path installer/installer.toml -SimpleMatch -Pattern "version      = `"$v`"")) { throw "installer version not stamped" }
           foreach ($k in 'file_version', 'product_version') {
-            if (-not (Select-String game/export_presets.cfg -SimpleMatch "application/$k=`"$v4`"")) { throw "$k not stamped" }
+            if (-not (Select-String -Path game/export_presets.cfg -SimpleMatch -Pattern "application/$k=`"$v4`"")) { throw "$k not stamped" }
           }
 
       # Build first so a compile error fails here with a readable message,
@@ -91,7 +91,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "import exited $LASTEXITCODE" }
           & $godot --headless --path game --export-release "Windows Desktop" ../build/stage/StonerBone.exe 2>&1 | Tee-Object build/export.log
           if ($LASTEXITCODE -ne 0) { throw "export exited $LASTEXITCODE" }
-          if (Select-String build/export.log -SimpleMatch 'no solution file') { throw "export ran without the C# solution" }
+          if (Select-String -Path build/export.log -SimpleMatch -Pattern 'no solution file') { throw "export ran without the C# solution" }
           if (-not (Test-Path build/stage/StonerBone.exe)) { throw "no exe exported" }
           # The pck (and the .NET build outputs inside it) is embedded in the exe.
           $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path build/stage/StonerBone.exe)))
