@@ -628,6 +628,8 @@ public partial class Play : Control
         bool midShot = false, capShot = false, hudShot = false, fanShot = false, pileShot = false, hitShot = false;
         var hitSeenFrame = -1;
         var enterShot = false;
+        var landShot = false;
+        var landArmed = false;
         var frameNo = 0;
         var capFrames = 0;
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -683,15 +685,26 @@ public partial class Play : Control
                         skipNext = true;
                     }
                 }
+                // Shot saves the last drawn frame, so the landing seen this frame is saved on the next.
+                if (landArmed)
+                {
+                    Shot("anim-board-land.png");
+                    landShot = true;
+                    landArmed = false;
+                    skipNext = true;
+                }
+                else if (!landShot && _anim.Speed == PlaybackSpeed.Fast && _anim.LandingProgress is >= 0.15f and <= 0.6f && _board.TileFor(_anim.LandingCard) != null)
+                {
+                    GD.Print($"[cascade] board land armed at {_anim.LandingProgress:F2} ({_anim.LandingCard}), board time scale {_board.TimeScale:F2}");
+                    landArmed = true;
+                }
                 if (!enterShot && _anim.FlightProgress >= 0.25f)
                 {
-                    {
-                        GD.Print($"[cascade] board enter shot: flights {_anim.FlightsInAir} at {_anim.FlightProgress:F2}, plays {_anim.PlaysSeen}, hidden tiles {_board.HiddenTiles}, pending {_board.PendingReveal.Count}, playing {cascade.IsPlaying}, speed {_anim.Speed}");
-                        Shot("anim-board-enter.png");
-                        enterShot = true;
-                        skipNext = true;
-                    }
-                }
+                    GD.Print($"[cascade] board enter shot: flights {_anim.FlightsInAir} at {_anim.FlightProgress:F2}, plays {_anim.PlaysSeen}, hidden tiles {_board.HiddenTiles}, pending {_board.PendingReveal.Count}, playing {cascade.IsPlaying}, speed {_anim.Speed}");
+                    Shot("anim-board-enter.png");
+                    enterShot = true;
+                    skipNext = true;
+}
                 if (!fanShot && _anim.Stack.Visible >= 5)
                 {
                     Shot("anim-stack-fan.png");

@@ -53,7 +53,11 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
     public PlaybackSpeed Speed
     {
         get => _speed;
-        set => _speed = value;
+        set
+        {
+            _speed = value;
+            if (_board != null && IsInstanceValid(_board)) _board.TimeScale = (float)AnimTiming.Scale(value);
+        }
     }
 
     /// <summary>Builds the pools. The layer must already be in the tree.</summary>
@@ -205,6 +209,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
     {
         _statFx?.Update(delta);
         if (_flightCount > 0) UpdateFlights((float)delta);
+        if (_glowCount > 0) UpdateGlows((float)delta);
     }
 
     private void OnDraw(DrawCue c) { }
@@ -224,6 +229,28 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
     private readonly Flight[] _flights = new Flight[CardPoolSize];
     private int _flightCount;
     public int FlightsInAir => _flightCount;
+
+    /// <summary>Card id of the first landed flight, for the autotest log.</summary>
+    public string LandingCard
+    {
+        get
+        {
+            for (var i = 0; i < _flightCount; i++)
+                if (_flights[i].Landed) return _flights[i].CardId;
+            return "";
+        }
+    }
+
+    /// <summary>Crossfade progress (0 to 1) of the first landed flight, or -1; for the autotest.</summary>
+    public float LandingProgress
+    {
+        get
+        {
+            for (var i = 0; i < _flightCount; i++)
+                if (_flights[i].Landed) return _flights[i].T / Math.Max(0.001f, _flights[i].Hold);
+            return -1;
+        }
+    }
 
     /// <summary>Progress (0 to 1) of the oldest play flight still in the air, or -1; for the autotest.</summary>
     public float FlightProgress => _flightCount > 0 && !_flights[0].Landed ? _flights[0].T / Math.Max(0.001f, _flights[0].Dur) : -1;
@@ -257,7 +284,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
             StartScale = startScale,
             PeakScale = peakScale,
             Dur = (float)(AnimTiming.Flight * durMul * AnimTiming.Scale(_speed)),
-            Hold = (float)(AnimTiming.Land * AnimTiming.Scale(_speed)),
+            Hold = 2 * _board.FadeDuration,
         };
     }
 
@@ -300,8 +327,10 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
                 continue;
             }
             f.View.Position = to - CardView.CardSize / 2;
+            // The copy stays opaque while the tile fades in under it over the board's own fade time,
+            // then fades over the now opaque tile, so the card never dips at any speed.
             var h = Math.Min(1f, f.T / Math.Max(0.001f, f.Hold));
-            f.View.Modulate = new Color(1, 1, 1, 1 - h);
+            f.View.Modulate = new Color(1, 1, 1, h < 0.5f ? 1 : 2 - 2 * h);
             if (h < 1f) continue;
             _cards.Give(f.View);
             _flights[i] = _flights[--_flightCount];
@@ -321,9 +350,34 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         g.ZIndex = 49;
         g.ZAsRelative = false;
         g.Modulate = new Color(1f, 0.85f, 0.45f, alpha);
-        var tw = NewTween();
-        tw.TweenProperty(g, "modulate:a", 0f, AnimTiming.Land * AnimTiming.Scale(_speed) * 3);
-        tw.TweenCallback(Callable.From(() => _fx.Give(g)));
+        if (_glowCount == _glows.Length) { _fx.Give(g); return; }
+        _glows[_glowCount++] = new FadingGlow { Glow = g, Alpha = alpha, Dur = (float)(AnimTiming.Land * AnimTiming.Scale(_speed) * 3) };
+    }
+
+    // Landing glows fade per frame from a fixed array: no tween or closure per landing.
+    private struct FadingGlow
+    {
+        public Glow Glow;
+        public float T, Dur, Alpha;
+    }
+
+    private readonly FadingGlow[] _glows = new FadingGlow[EffectPool.GlowCount];
+    private int _glowCount;
+
+    private void UpdateGlows(float dt)
+    {
+        for (var i = 0; i < _glowCount; i++)
+        {
+            ref var g = ref _glows[i];
+            g.T += dt;
+            var k = Math.Min(1f, g.T / Math.Max(0.001f, g.Dur));
+            g.Glow.Modulate = new Color(1f, 0.85f, 0.45f, g.Alpha * (1 - k));
+            if (k < 1f) continue;
+            _fx.Give(g.Glow);
+            _glows[i] = _glows[--_glowCount];
+            _glows[_glowCount] = default;
+            i--;
+        }
     }
 
     /// <summary>A token grows out of the card that made it, with a glow where it came from.</summary>
@@ -373,6 +427,8 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         _stack?.Clear();
         _statFx?.Clear();
         EndFlights();
+        Array.Clear(_glows);
+        _glowCount = 0;
         if (_board != null && IsInstanceValid(_board)) _board.RevealAll();
         _cards?.GiveAll();
         _fx?.GiveAll();

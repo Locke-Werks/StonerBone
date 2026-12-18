@@ -190,7 +190,7 @@ public partial class StackView : Control
 
         var tw = Track(v);
         tw.SetParallel();
-        tw.TweenMethod(Callable.From<float>(t => v.Position = TopLeftFor(Bezier(from, ctrl, to, t))), 0f, 1f, flight)
+        tw.TweenMethod(Callable.From<float>(t => v.Position = TopLeftFor(Curves.Bezier(from, ctrl, to, t))), 0f, 1f, flight)
             .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
         tw.TweenProperty(v, "scale", Vector2.One * scale, flight).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
         tw.TweenProperty(v, "modulate:a", 1f, flight * 0.4f);
@@ -422,8 +422,8 @@ public partial class StackView : Control
         var tw = _layer.NewTween();
         tw.TweenMethod(Callable.From<float>(t =>
         {
-            l.SetPointPosition(0, Bezier(from, ctrl, to, Mathf.Max(0f, t - 0.35f)));
-            l.SetPointPosition(1, Bezier(from, ctrl, to, t));
+            l.SetPointPosition(0, Curves.Bezier(from, ctrl, to, Mathf.Max(0f, t - 0.35f)));
+            l.SetPointPosition(1, Curves.Bezier(from, ctrl, to, t));
         }), 0f, 1f, dur).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.In);
         tw.TweenCallback(Callable.From(() =>
         {
@@ -444,8 +444,6 @@ public partial class StackView : Control
         tw.TweenProperty(s, "Progress", 0.999f, AnimTiming.Resolve * Speed);
         tw.TweenCallback(Callable.From(() => _layer.Effects.Give(s)));
     }
-
-    private static Vector2 Bezier(Vector2 a, Vector2 c, Vector2 b, float t) => Curves.Bezier(a, c, b, t);
 
     public override void _Ready() => SetProcess(false);
 

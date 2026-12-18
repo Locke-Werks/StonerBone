@@ -117,7 +117,13 @@ public partial class BoardView : PanelContainer
 
     /// <summary>Seconds a tile takes to open or close its slot in the flow.</summary>
     public const float SlotTime = 0.25f;
-    private const float FadeTime = 0.14f;
+    public const float FadeTime = 0.14f;
+
+    /// <summary>Playback speed scale (1 at 1x, about 0.25 at Fast). Each motion keeps the scale it started with.</summary>
+    public float TimeScale { get; set; } = 1f;
+
+    /// <summary>How long a reveal fade takes at the current speed; the layer matches its copy's fade-out to it.</summary>
+    public float FadeDuration => FadeTime * TimeScale;
 
     /// <summary>Raised per card id whose tile leaves the board during Refresh.</summary>
     public event Action<string>? TileLeft;
@@ -136,7 +142,9 @@ public partial class BoardView : PanelContainer
     private sealed class TileFx
     {
         public CardView View = null!;
+        // Progress 0 to 1, or -1 when idle, each with the duration it was started with.
         public float Slot = -1, Fade = -1, Grow = -1;
+        public float SlotDur, FadeDur, GrowDur, LeaveAlpha = 1;
         public bool Leave, Hidden;
         public Vector2 Pivot;
     }
@@ -172,6 +180,7 @@ public partial class BoardView : PanelContainer
     {
         var fx = FxFor(tile);
         fx.Slot = 0;
+        fx.SlotDur = SlotTime * TimeScale;
         tile.CustomMinimumSize = new Vector2(0, TileSize.Y);
         tile.Modulate = new Color(1, 1, 1, 0);
         if (HidePending)
@@ -179,7 +188,7 @@ public partial class BoardView : PanelContainer
             fx.Hidden = true;
             _pending.Add(id);
         }
-        else fx.Fade = 0;
+        else StartFade(fx);
     }
 
     private void BeginLeave(Control tile)
@@ -188,8 +197,12 @@ public partial class BoardView : PanelContainer
         fx.Leave = true;
         fx.Hidden = false;
         fx.Fade = fx.Grow = -1;
-        // Starting from where an unfinished entry left it, so a quick enter-then-leave never jumps.
-        fx.Slot = SlotTime * (1 - tile.CustomMinimumSize.X / TileSize.X);
+        // Starting from where an unfinished entry left it: width is 1 - Ease(p) = w, so p = 1 - cbrt(w).
+        // The alpha it had is kept too, so a tile caught mid fade-in fades down from there.
+        var w = Mathf.Clamp(tile.CustomMinimumSize.X / TileSize.X, 0, 1);
+        fx.Slot = 1 - Mathf.Pow(w, 1f / 3f);
+        fx.SlotDur = SlotTime * TimeScale;
+        fx.LeaveAlpha = tile.Modulate.A;
         fx.Pivot = TileSize / 2;
         _leaving.Add(tile);
         tile.TooltipText = "";
@@ -204,9 +217,10 @@ public partial class BoardView : PanelContainer
         if (!_pending.Remove(cardId) || !_tiles.TryGetValue(cardId, out var tile) || !IsInstanceValid(tile)) return;
         var fx = FxFor(tile);
         fx.Hidden = false;
-        fx.Fade = 0;
+        StartFade(fx);
         if (!grow) return;
         fx.Grow = 0;
+        fx.GrowDur = SlotTime * TimeScale;
         var local = pivotGlobal.HasValue ? pivotGlobal.Value - tile.GetGlobalRect().Position : TileSize / 2;
         local = new Vector2(Mathf.Clamp(local.X, 0, TileSize.X), Mathf.Clamp(local.Y, 0, TileSize.Y));
         fx.Pivot = local;
@@ -223,7 +237,7 @@ public partial class BoardView : PanelContainer
             if (!_tiles.TryGetValue(id, out var tile) || !IsInstanceValid(tile)) continue;
             var fx = FxFor(tile);
             fx.Hidden = false;
-            if (fx.Fade < 0) fx.Fade = 0;
+            if (fx.Fade < 0) StartFade(fx);
         }
         _pending.Clear();
     }
@@ -238,31 +252,31 @@ public partial class BoardView : PanelContainer
             var busy = fx.Hidden;
             if (fx.Slot >= 0)
             {
-                fx.Slot = Math.Min(SlotTime, fx.Slot + dt);
-                var k = Ease(fx.Slot / SlotTime);
+                fx.Slot = Step(fx.Slot, dt, fx.SlotDur);
+                var k = Ease(fx.Slot);
                 var w = fx.Leave ? 1 - k : k;
                 tile.CustomMinimumSize = new Vector2(TileSize.X * w, TileSize.Y);
                 if (fx.Leave)
                 {
-                    tile.Modulate = new Color(1, 1, 1, 1 - k);
+                    tile.Modulate = new Color(1, 1, 1, fx.LeaveAlpha * (1 - k));
                     SetViewScale(fx, 1 - 0.5f * k);
                 }
-                if (fx.Slot < SlotTime) busy = true;
+                if (fx.Slot < 1) busy = true;
                 else fx.Slot = -1;
             }
             if (fx.Fade >= 0)
             {
-                fx.Fade = Math.Min(FadeTime, fx.Fade + dt);
-                tile.Modulate = new Color(1, 1, 1, fx.Fade / FadeTime);
-                if (fx.Fade < FadeTime) busy = true;
+                fx.Fade = Step(fx.Fade, dt, fx.FadeDur);
+                tile.Modulate = new Color(1, 1, 1, fx.Fade);
+                if (fx.Fade < 1) busy = true;
                 else fx.Fade = -1;
             }
             if (fx.Grow >= 0)
             {
-                fx.Grow = Math.Min(SlotTime, fx.Grow + dt);
-                var k = Ease(fx.Grow / SlotTime);
+                fx.Grow = Step(fx.Grow, dt, fx.GrowDur);
+                var k = Ease(fx.Grow);
                 SetViewScale(fx, 0.2f + 0.8f * k);
-                if (fx.Grow < SlotTime) busy = true;
+                if (fx.Grow < 1) busy = true;
                 else fx.Grow = -1;
             }
             if (!busy) _done.Add(tile);
@@ -281,6 +295,14 @@ public partial class BoardView : PanelContainer
         fx.View.Scale = Vector2.One * TileScale * f;
         fx.View.Position = fx.Pivot * (1 - f);
     }
+
+    private void StartFade(TileFx fx)
+    {
+        fx.Fade = 0;
+        fx.FadeDur = FadeDuration;
+    }
+
+    private static float Step(float p, float dt, float dur) => dur <= 0 ? 1 : Math.Min(1, p + dt / dur);
 
     private static float Ease(float t) => 1 - (1 - t) * (1 - t) * (1 - t);
 
