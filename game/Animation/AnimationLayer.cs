@@ -25,6 +25,8 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
     private EffectPool _fx = null!;
     private readonly List<Tween> _tweens = new();
     private PlaybackSpeed _speed = PlaybackSpeed.Normal;
+    private StackView _stack = null!;
+    private long _triggers;
 
     public AnimationLayer()
     {
@@ -32,6 +34,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
     }
 
     public CardCopyPool Cards => _cards;
+    public StackView Stack => _stack;
     public EffectPool Effects => _fx;
 
     /// <summary>Pooled nodes currently out, for the autotest.</summary>
@@ -53,6 +56,8 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         var scene = GD.Load<PackedScene>("res://Art/CardView.tscn");
         _cards = new CardCopyPool(this, scene, CardPoolSize);
         _fx = new EffectPool(this);
+        _stack = new StackView(this);
+        AddChild(_stack);
     }
 
     // ------------------------------------------------------------------ geometry
@@ -136,15 +141,47 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
 
     // Handlers are filled in by the tasks that give each cue its motion. A cue past the per-frame
     // cap can be dropped, so none of them may assume its partner (Resolve without Trigger) arrived.
-    private void OnBegin(BeginCue c) { }
-    private void OnTrigger(TriggerCue c) { }
-    private void OnResolve(ResolveCue c) { }
+    private void OnBegin(BeginCue c)
+    {
+        _triggers = 0;
+        _stack.PileMode = false;
+    }
+
+    private void OnTrigger(TriggerCue c)
+    {
+        _triggers += c.Count;
+        if (!_stack.PileMode && _triggers > CascadePlayback.DetailLimit)
+        {
+            _stack.PileMode = true;
+            _stack.FoldAll();
+        }
+        // A card id with no definition, and every trigger in pile mode, lands as pile thickness only.
+        // Folded triggers (several in one cue) send one copy and add the rest to the pile.
+        _stack.Push(_defOf(c.CardId), SourcePoint(c.CardId));
+        if (c.Count > 1) _stack.SetOverflow(_stack.Pending + c.Count - 1);
+    }
+
+    private void OnResolve(ResolveCue c)
+    {
+        var bits = (int)c.Target;
+        Vector2 to;
+        Color beam;
+        if ((bits & (int)StepTarget.Damage) != 0) { to = StatPoint(StepTarget.Damage); beam = new Color(1f, 0.45f, 0.3f); }
+        else if ((bits & (int)StepTarget.Life) != 0) { to = StatPoint(StepTarget.Life); beam = new Color(0.45f, 1f, 0.55f); }
+        else { to = SourcePoint(c.CardId); beam = new Color(1f, 0.85f, 0.5f); }
+        _stack.ResolveTop(to, beam);
+    }
     private void OnDraw(DrawCue c) { }
     private void OnPlay(PlayCue c) { }
     private void OnToken(TokenCue c) { }
     private void OnLeave(LeaveCue c) { }
     private void OnStat(StatCue c) { }
-    private void OnEnd(EndCue c) { }
+    private void OnEnd(EndCue c)
+    {
+        if (c.Skipped) { _stack.Collapse(c.TotalTriggers); return; }
+        var n = Math.Max(1, _stack.Visible);
+        _stack.Drain(Math.Min(0.6, AnimTiming.Drain * AnimTiming.Scale(_speed) * n));
+    }
 
     /// <summary>Stops every tween and returns every pooled node, leaving both pools at zero in use.</summary>
     public void Reset()
@@ -152,6 +189,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         foreach (var t in _tweens)
             if (t.IsValid()) t.Kill();
         _tweens.Clear();
+        _stack?.Clear();
         _cards?.GiveAll();
         _fx?.GiveAll();
     }

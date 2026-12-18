@@ -625,7 +625,7 @@ public partial class Play : Control
         double maxBusy = 0, maxAll = 0, sumBusy = 0;
         long busyFrames = 0;
         string maxNote = "";
-        bool midShot = false, capShot = false, hudShot = false;
+        bool midShot = false, capShot = false, hudShot = false, fanShot = false, pileShot = false;
         var capFrames = 0;
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var skipNext = true;
@@ -667,6 +667,18 @@ public partial class Play : Control
                 {
                     Shot("task-11b-mid-cascade.png");
                     midShot = true;
+                    skipNext = true;
+                }
+                if (!fanShot && _anim.Stack.Visible >= 5)
+                {
+                    Shot("anim-stack-fan.png");
+                    fanShot = true;
+                    skipNext = true;
+                }
+                if (!pileShot && _anim.Stack.Pending > 8)
+                {
+                    Shot("anim-stack-pile.png");
+                    pileShot = true;
                     skipNext = true;
                 }
                 if (cascade.InCapMoment) capFrames++; else capFrames = 0;
