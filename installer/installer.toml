@@ -4,7 +4,7 @@
 
 [product]
 name         = "StonerBone"
-version      = "0.1.0"
+version      = "0.2.0"
 publisher    = "Locke Werks"
 description  = "A solitaire card game of prompt-free trigger cascades."
 copyright    = "Copyright (c) 2026 Locke Werks"

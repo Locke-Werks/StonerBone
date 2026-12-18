@@ -6,6 +6,7 @@
 
 **A solitaire card game about building a stupid machine and watching it go off.**
 
+[![release](https://img.shields.io/github/v/release/Locke-Werks/StonerBone?style=flat-square&color=d6262a)](https://github.com/Locke-Werks/StonerBone/releases)
 [![license](https://img.shields.io/badge/license-GPLv3-d6262a?style=flat-square)](LICENSE)
 [![platform](https://img.shields.io/badge/platform-Windows%2011-d6262a?style=flat-square)](#requirements)
 
@@ -17,7 +18,7 @@ ok so.
 
 you know when you build a 250 card deck in a certain card game that shall not be named, and you take it into a match against the bot, and you do not care about winning, you just want to see how high the life number goes? and the bot is like "my turn" and you are like "no. it is still my turn. it has been my turn for eleven minutes. look at the number."
 
-this is that. but there is no bot. the bot was holding me back. it is just you, a deck, a training dummy that cannot fight back, and ten turns to make the number as big as you possibly can.
+this is that. but there is no bot. the bot was holding me back. it is just you, a deck, Gary (a training dummy who cannot fight back and does not know he is in this game), and ten turns to make the number as big as you possibly can.
 
 i made this for myself. i made it while extremely high. i am still extremely high. you are reading my thoughts.
 
