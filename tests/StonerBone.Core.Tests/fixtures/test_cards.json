@@ -47,11 +47,11 @@
         "on": "LifeGained",
         "onlyMine": true,
         "effects": [
-          { "kind": "DealDamage", "amount": 0, "target": "Dummy", "amountFromEvent": true }
+          { "kind": "DealDamage", "amount": 0, "target": "Gary", "amountFromEvent": true }
         ]
       }
     ],
-    "rulesText": "Whenever you gain life, deal that much damage to the dummy."
+    "rulesText": "Whenever you gain life, deal that much damage to Gary."
   },
   {
     "id": "card_drip",
@@ -80,9 +80,9 @@
     "wellCharge": 0,
     "limited": false,
     "onPlay": [
-      { "kind": "DealDamage", "amount": 5, "target": "Dummy" }
+      { "kind": "DealDamage", "amount": 5, "target": "Gary" }
     ],
     "triggers": [],
-    "rulesText": "Deal 5 damage to the dummy."
+    "rulesText": "Deal 5 damage to Gary."
   }
 ]
