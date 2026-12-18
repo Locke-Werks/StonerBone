@@ -21,7 +21,7 @@ public class CardPoolTests
         var fx = Assert.Single(trig.Effects);
         Assert.Equal(EffectKind.DealDamage, fx.Kind);
         Assert.True(fx.AmountFromEvent);
-        Assert.Equal(TargetRule.Dummy, fx.Target);
+        Assert.Equal(TargetRule.Gary, fx.Target);
         Assert.False(string.IsNullOrWhiteSpace(engine.RulesText));
     }
 

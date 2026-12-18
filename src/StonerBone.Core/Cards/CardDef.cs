@@ -4,7 +4,7 @@ public enum CardType { Well, Engine, Spark }
 
 public enum EventKind { Entered, Played, LifeGained, DamageDealt, CardDrawn, ChargeProduced, TurnStart, TurnEnd }
 
-public enum TargetRule { Self, Dummy, LargestEngine, RandomEngine, EachEngine, None }
+public enum TargetRule { Self, Gary, LargestEngine, RandomEngine, EachEngine, None }
 
 public enum EffectKind { GainLife, DealDamage, Draw, Dig, ProduceCharge, PayLife, CopyTrigger, DoubleNext, CreateToken, GrowSelf }
 

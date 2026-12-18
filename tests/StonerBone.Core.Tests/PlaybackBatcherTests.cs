@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Numerics;
 using StonerBone.Core;
+using StonerBone.Core.Cards;
 using StonerBone.Core.Playback;
 using StonerBone.Core.Sim;
 using Xunit.Abstractions;
@@ -114,5 +115,54 @@ public class PlaybackBatcherTests(ITestOutputHelper output)
         output.WriteLine($"{events.Count:N0} events -> {steps.Count:N0} steps in {sw.ElapsedMilliseconds} ms");
         Assert.True(sw.ElapsedMilliseconds < 500, $"Took {sw.ElapsedMilliseconds} ms.");
         Assert.Equal(1_000_000, steps.Aggregate(Num.Zero, (a, s) => a + s.LifeDelta).Value);
+    }
+
+    [Fact]
+    public void Detail_steps_carry_kind_and_target()
+    {
+        var events = new List<SimEvent>
+        {
+            new CardPlayed(1, 5, "bloodbloom"), new CardEntered(2, 5, "bloodbloom"),
+            new TriggerFired(3, 5, EventKind.Entered, 1), new LifeChanged(4, 5, 3, 3),
+            new DamageDone(5, 5, 2, 2), new CardDrawn(6, "echo", 5),
+        };
+        var s = PlaybackBatcher.Batch(events);
+        Assert.Equal(new[] { StepKind.Played, StepKind.Entered, StepKind.Trigger, StepKind.Stat, StepKind.Stat, StepKind.Drawn }, s.Select(x => x.Kind));
+        Assert.Equal(StepTarget.Life, s[3].Target);
+        Assert.Equal(StepTarget.Damage, s[4].Target);
+        Assert.False(s[1].IsToken);
+    }
+
+    [Fact]
+    public void Entered_without_play_is_token()
+    {
+        var s = PlaybackBatcher.Batch(new List<SimEvent> { new CardEntered(1, 9, "spore") });
+        Assert.True(s[0].IsToken);
+    }
+
+    [Fact]
+    public void Entered_of_known_permanent_is_not_token()
+    {
+        var known = new Dictionary<int, string> { [9] = "spore" };
+        var s = PlaybackBatcher.Batch(new List<SimEvent> { new CardEntered(1, 9, "spore") }, known: known);
+        Assert.False(s[0].IsToken);
+    }
+
+    [Fact]
+    public void Merged_run_ors_targets()
+    {
+        var events = new List<SimEvent>();
+        var seq = 0;
+        for (var i = 0; i < 70; i++) events.Add(new LifeChanged(seq++, 7, 1, i + 1));
+        events.Add(new DamageDone(seq++, 7, 1, 1));
+        var tail = PlaybackBatcher.Batch(events, detailLimit: 60).Last();
+        Assert.Equal(StepTarget.Life | StepTarget.Damage, tail.Target);
+    }
+
+    [Fact]
+    public void Cap_step_has_cap_kind()
+    {
+        var s = PlaybackBatcher.Batch(new List<SimEvent> { new CapReached(1, true, false) });
+        Assert.Equal(StepKind.Cap, s[0].Kind);
     }
 }

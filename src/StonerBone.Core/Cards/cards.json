@@ -55,11 +55,11 @@
       {
         "kind": "DealDamage",
         "amount": 2,
-        "target": "Dummy"
+        "target": "Gary"
       }
     ],
     "triggers": [],
-    "rulesText": "Adds 1 to your charge each turn. When played, deal 2 damage to the Dummy."
+    "rulesText": "Adds 1 to your charge each turn. When played, deal 2 damage to Gary."
   },
   {
     "id": "couch_spring",
@@ -77,11 +77,11 @@
       {
         "kind": "DealDamage",
         "amount": 1,
-        "target": "Dummy"
+        "target": "Gary"
       }
     ],
     "triggers": [],
-    "rulesText": "Adds 1 to your charge each turn. When played, draw 1 card and deal 1 damage to the Dummy."
+    "rulesText": "Adds 1 to your charge each turn. When played, draw 1 card and deal 1 damage to Gary."
   },
   {
     "id": "kettle_hole",
@@ -173,11 +173,11 @@
       {
         "kind": "DealDamage",
         "amount": 1,
-        "target": "Dummy"
+        "target": "Gary"
       }
     ],
     "triggers": [],
-    "rulesText": "Adds 2 to your charge each turn. When played, deal 1 damage to the Dummy."
+    "rulesText": "Adds 2 to your charge each turn. When played, deal 1 damage to Gary."
   },
   {
     "id": "lantern_seep",
@@ -234,11 +234,11 @@
       {
         "kind": "DealDamage",
         "amount": 1,
-        "target": "Dummy"
+        "target": "Gary"
       }
     ],
     "triggers": [],
-    "rulesText": "Adds 2 to your charge each turn. When played, gain 1 life and deal 1 damage to the Dummy."
+    "rulesText": "Adds 2 to your charge each turn. When played, gain 1 life and deal 1 damage to Gary."
   },
   {
     "id": "dreamwater",
@@ -509,12 +509,12 @@
           {
             "kind": "DealDamage",
             "amount": 1,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "Whenever a card is played (this one included), deal 1 damage to the Dummy."
+    "rulesText": "Whenever a card is played (this one included), deal 1 damage to Gary."
   },
   {
     "id": "pocket_battery",
@@ -578,12 +578,12 @@
           {
             "kind": "DealDamage",
             "amount": 2,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "Whenever a card is played (this one included), deal 2 damage to the Dummy."
+    "rulesText": "Whenever a card is played (this one included), deal 2 damage to Gary."
   },
   {
     "id": "snowball_grub",
@@ -606,12 +606,12 @@
           {
             "kind": "DealDamage",
             "amount": 1,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "Whenever a card is played (this one included), swell this card by 1 and deal 1 damage to the Dummy. (Swell adds to every amount a card uses, the swell it gives included.)"
+    "rulesText": "Whenever a card is played (this one included), swell this card by 1 and deal 1 damage to Gary. (Swell adds to every amount a card uses, the swell it gives included.)"
   },
   {
     "id": "tumbling_avalanche",
@@ -657,12 +657,12 @@
           {
             "kind": "DealDamage",
             "amount": 1,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "Whenever a card is played (this one included), gain 1 life and deal 1 damage to the Dummy."
+    "rulesText": "Whenever a card is played (this one included), gain 1 life and deal 1 damage to Gary."
   },
   {
     "id": "gremlin_gardener",
@@ -714,12 +714,12 @@
           {
             "kind": "DealDamage",
             "amount": 1,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "Whenever a card is played (this one included), gain 1 life. Whenever you draw a card, deal 1 damage to the Dummy."
+    "rulesText": "Whenever a card is played (this one included), gain 1 life. Whenever you draw a card, deal 1 damage to Gary."
   },
   {
     "id": "jam_session",
@@ -788,12 +788,12 @@
           {
             "kind": "DealDamage",
             "amount": 1,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "Whenever a card enters the board (this one included), deal 1 damage to the Dummy."
+    "rulesText": "Whenever a card enters the board (this one included), deal 1 damage to Gary."
   },
   {
     "id": "curious_doorframe",
@@ -868,12 +868,12 @@
           {
             "kind": "DealDamage",
             "amount": 1,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "Whenever a card enters the board (this one included), swell this card by 1. At the end of your turn, deal 1 damage to the Dummy. (Swell adds to every amount a card uses, the swell it gives included.)"
+    "rulesText": "Whenever a card enters the board (this one included), swell this card by 1. At the end of your turn, deal 1 damage to Gary. (Swell adds to every amount a card uses, the swell it gives included.)"
   },
   {
     "id": "porch_light",
@@ -986,12 +986,12 @@
           {
             "kind": "DealDamage",
             "amount": 1,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "Whenever a card enters the board (this one included), gain 1 life and deal 1 damage to the Dummy."
+    "rulesText": "Whenever a card enters the board (this one included), gain 1 life and deal 1 damage to Gary."
   },
   {
     "id": "morning_fog",
@@ -1124,12 +1124,12 @@
           {
             "kind": "DealDamage",
             "amount": 3,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "At the start of your turn, deal 3 damage to the Dummy."
+    "rulesText": "At the start of your turn, deal 3 damage to Gary."
   },
   {
     "id": "mitosis_jelly",
@@ -1166,12 +1166,12 @@
           {
             "kind": "DealDamage",
             "amount": 1,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "Put a copy of this card onto the board. At the start of your turn, put a copy of this card onto the board. At the end of your turn, deal 1 damage to the Dummy. (Its copies stay on the board. Swell never reaches them.) Limited."
+    "rulesText": "Put a copy of this card onto the board. At the start of your turn, put a copy of this card onto the board. At the end of your turn, deal 1 damage to Gary. (Its copies stay on the board. Swell never reaches them.) Limited."
   },
   {
     "id": "fractal_fern",
@@ -1339,12 +1339,12 @@
           {
             "kind": "DealDamage",
             "amount": 2,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "At the start of your turn, gain 2 life. At the end of your turn, deal 2 damage to the Dummy."
+    "rulesText": "At the start of your turn, gain 2 life. At the end of your turn, deal 2 damage to Gary."
   },
   {
     "id": "slow_bloomer",
@@ -1378,12 +1378,12 @@
           {
             "kind": "DealDamage",
             "amount": 1,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "At the start of your turn, swell this card by 1. At the end of your turn, gain 1 life and deal 1 damage to the Dummy. (Swell adds to every amount a card uses, the swell it gives included.)"
+    "rulesText": "At the start of your turn, swell this card by 1. At the end of your turn, gain 1 life and deal 1 damage to Gary. (Swell adds to every amount a card uses, the swell it gives included.)"
   },
   {
     "id": "lullaby_moth",
@@ -1424,12 +1424,12 @@
           {
             "kind": "DealDamage",
             "amount": 2,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "At the end of your turn, deal 2 damage to the Dummy."
+    "rulesText": "At the end of your turn, deal 2 damage to Gary."
   },
   {
     "id": "bedtime_story",
@@ -1470,7 +1470,7 @@
           {
             "kind": "DealDamage",
             "amount": 4,
-            "target": "Dummy"
+            "target": "Gary"
           },
           {
             "kind": "PayLife",
@@ -1480,7 +1480,7 @@
         ]
       }
     ],
-    "rulesText": "At the end of your turn, deal 4 damage to the Dummy and pay 1 life."
+    "rulesText": "At the end of your turn, deal 4 damage to Gary and pay 1 life."
   },
   {
     "id": "lucky_dice_spirit",
@@ -1614,12 +1614,12 @@
           {
             "kind": "DealDamage",
             "amount": 1,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "Whenever you draw a card, deal 1 damage to the Dummy."
+    "rulesText": "Whenever you draw a card, deal 1 damage to Gary."
   },
   {
     "id": "librarian_coil",
@@ -1665,12 +1665,12 @@
           {
             "kind": "DealDamage",
             "amount": 1,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "Whenever you draw a card, gain 1 life and deal 1 damage to the Dummy."
+    "rulesText": "Whenever you draw a card, gain 1 life and deal 1 damage to Gary."
   },
   {
     "id": "hoarding_owl",
@@ -1699,12 +1699,12 @@
           {
             "kind": "DealDamage",
             "amount": 1,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "Whenever you draw a card, swell this card by 1. At the end of your turn, deal 1 damage to the Dummy. (Swell adds to every amount a card uses, the swell it gives included.)"
+    "rulesText": "Whenever you draw a card, swell this card by 1. At the end of your turn, deal 1 damage to Gary. (Swell adds to every amount a card uses, the swell it gives included.)"
   },
   {
     "id": "ink_fungus",
@@ -1803,12 +1803,12 @@
           {
             "kind": "DealDamage",
             "amount": 2,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "Pay 3 life. Whenever you draw a card, deal 2 damage to the Dummy."
+    "rulesText": "Pay 3 life. Whenever you draw a card, deal 2 damage to Gary."
   },
   {
     "id": "static_garden",
@@ -1860,12 +1860,12 @@
           {
             "kind": "DealDamage",
             "amount": 1,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "Whenever an effect adds charge, deal 1 damage to the Dummy."
+    "rulesText": "Whenever an effect adds charge, deal 1 damage to Gary."
   },
   {
     "id": "overflow_teapot",
@@ -1911,13 +1911,13 @@
           {
             "kind": "DealDamage",
             "amount": 0,
-            "target": "Dummy",
+            "target": "Gary",
             "amountFromEvent": true
           }
         ]
       }
     ],
-    "rulesText": "Whenever an effect adds charge, deal that much damage to the Dummy."
+    "rulesText": "Whenever an effect adds charge, deal that much damage to Gary."
   },
   {
     "id": "capacitor_snail",
@@ -1946,12 +1946,12 @@
           {
             "kind": "DealDamage",
             "amount": 1,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "Whenever an effect adds charge, swell this card by 1. At the end of your turn, deal 1 damage to the Dummy. (Swell adds to every amount a card uses, the swell it gives included.)"
+    "rulesText": "Whenever an effect adds charge, swell this card by 1. At the end of your turn, deal 1 damage to Gary. (Swell adds to every amount a card uses, the swell it gives included.)"
   },
   {
     "id": "solar_hammock",
@@ -2003,12 +2003,12 @@
           {
             "kind": "DealDamage",
             "amount": 2,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "Whenever an effect adds charge, deal 2 damage to the Dummy."
+    "rulesText": "Whenever an effect adds charge, deal 2 damage to Gary."
   },
   {
     "id": "battery_root",
@@ -2049,7 +2049,7 @@
           {
             "kind": "DealDamage",
             "amount": 1,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       },
@@ -2065,7 +2065,7 @@
         ]
       }
     ],
-    "rulesText": "Whenever an effect adds charge, deal 1 damage to the Dummy. At the end of your turn, gain 1 life."
+    "rulesText": "Whenever an effect adds charge, deal 1 damage to Gary. At the end of your turn, gain 1 life."
   },
   {
     "id": "mirror_bloom",
@@ -2106,13 +2106,13 @@
           {
             "kind": "DealDamage",
             "amount": 0,
-            "target": "Dummy",
+            "target": "Gary",
             "amountFromEvent": true
           }
         ]
       }
     ],
-    "rulesText": "Whenever you gain life, deal that much damage to the Dummy."
+    "rulesText": "Whenever you gain life, deal that much damage to Gary."
   },
   {
     "id": "pulse_wasp",
@@ -2130,12 +2130,12 @@
           {
             "kind": "DealDamage",
             "amount": 1,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "Whenever you gain life, deal 1 damage to the Dummy."
+    "rulesText": "Whenever you gain life, deal 1 damage to Gary."
   },
   {
     "id": "blood_orange_hornet",
@@ -2153,12 +2153,12 @@
           {
             "kind": "DealDamage",
             "amount": 2,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "Whenever you gain life, deal 2 damage to the Dummy."
+    "rulesText": "Whenever you gain life, deal 2 damage to Gary."
   },
   {
     "id": "gratitude_cannon",
@@ -2176,19 +2176,19 @@
           {
             "kind": "DealDamage",
             "amount": 0,
-            "target": "Dummy",
+            "target": "Gary",
             "amountFromEvent": true
           },
           {
             "kind": "DealDamage",
             "amount": 0,
-            "target": "Dummy",
+            "target": "Gary",
             "amountFromEvent": true
           }
         ]
       }
     ],
-    "rulesText": "Whenever you gain life, deal that much damage to the Dummy twice."
+    "rulesText": "Whenever you gain life, deal that much damage to Gary twice."
   },
   {
     "id": "swollen_moon",
@@ -2211,12 +2211,12 @@
           {
             "kind": "DealDamage",
             "amount": 1,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "Whenever you gain life, swell this card by 1 and deal 1 damage to the Dummy. (Swell adds to every amount a card uses, the swell it gives included.) Limited."
+    "rulesText": "Whenever you gain life, swell this card by 1 and deal 1 damage to Gary. (Swell adds to every amount a card uses, the swell it gives included.) Limited."
   },
   {
     "id": "heart_gardener",
@@ -2257,7 +2257,7 @@
           {
             "kind": "DealDamage",
             "amount": 0,
-            "target": "Dummy",
+            "target": "Gary",
             "amountFromEvent": true
           }
         ]
@@ -2274,7 +2274,7 @@
         ]
       }
     ],
-    "rulesText": "Whenever you gain life, deal that much damage to the Dummy. At the end of your turn, gain 1 life."
+    "rulesText": "Whenever you gain life, deal that much damage to Gary. At the end of your turn, gain 1 life."
   },
   {
     "id": "glad_thunder",
@@ -2292,7 +2292,7 @@
           {
             "kind": "DealDamage",
             "amount": 1,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       },
@@ -2308,7 +2308,7 @@
         ]
       }
     ],
-    "rulesText": "Whenever you gain life, deal 1 damage to the Dummy. At the start of your turn, gain 1 life."
+    "rulesText": "Whenever you gain life, deal 1 damage to Gary. At the start of your turn, gain 1 life."
   },
   {
     "id": "echo_heart",
@@ -2400,7 +2400,7 @@
         ]
       }
     ],
-    "rulesText": "Whenever damage is dealt to the Dummy, the trigger that caused that event fires once more (a repeat is never repeated). Limited."
+    "rulesText": "Whenever damage is dealt to Gary, the trigger that caused that event fires once more (a repeat is never repeated). Limited."
   },
   {
     "id": "bruise_collector",
@@ -2429,12 +2429,12 @@
           {
             "kind": "DealDamage",
             "amount": 2,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "Whenever damage is dealt to the Dummy, swell a random Engine of yours by 1. At the end of your turn, deal 2 damage to the Dummy. (Swell adds to every amount a card uses, the swell it gives included.) Limited."
+    "rulesText": "Whenever damage is dealt to Gary, swell a random Engine of yours by 1. At the end of your turn, deal 2 damage to Gary. (Swell adds to every amount a card uses, the swell it gives included.) Limited."
   },
   {
     "id": "scar_gardener",
@@ -2457,7 +2457,7 @@
         ]
       }
     ],
-    "rulesText": "Whenever damage is dealt to the Dummy, swell a random Engine of yours by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
+    "rulesText": "Whenever damage is dealt to Gary, swell a random Engine of yours by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
   },
   {
     "id": "ouroboros_noodle",
@@ -2526,7 +2526,7 @@
         ]
       }
     ],
-    "rulesText": "Whenever damage is dealt to the Dummy, swell a random Engine of yours by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
+    "rulesText": "Whenever damage is dealt to Gary, swell a random Engine of yours by 1. (Swell adds to every amount a card uses, the swell it gives included.)"
   },
   {
     "id": "velvet_hourglass",
@@ -2584,12 +2584,12 @@
           {
             "kind": "DealDamage",
             "amount": 6,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "Pay 4 life. At the end of your turn, deal 6 damage to the Dummy."
+    "rulesText": "Pay 4 life. At the end of your turn, deal 6 damage to Gary."
   },
   {
     "id": "pinwheel_drone",
@@ -2738,12 +2738,12 @@
           {
             "kind": "DealDamage",
             "amount": 1,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "Draw 1 card. Whenever a card is played (this one included), deal 1 damage to the Dummy."
+    "rulesText": "Draw 1 card. Whenever a card is played (this one included), deal 1 damage to Gary."
   },
   {
     "id": "mind_balloon",
@@ -2772,12 +2772,12 @@
           {
             "kind": "DealDamage",
             "amount": 1,
-            "target": "Dummy"
+            "target": "Gary"
           }
         ]
       }
     ],
-    "rulesText": "At the start of your turn, swell this card by 2. Whenever you draw a card, deal 1 damage to the Dummy. (Swell adds to every amount a card uses, the swell it gives included.)"
+    "rulesText": "At the start of your turn, swell this card by 2. Whenever you draw a card, deal 1 damage to Gary. (Swell adds to every amount a card uses, the swell it gives included.)"
   },
   {
     "id": "sip_of_sunshine",
@@ -2841,11 +2841,11 @@
       {
         "kind": "DealDamage",
         "amount": 3,
-        "target": "Dummy"
+        "target": "Gary"
       }
     ],
     "triggers": [],
-    "rulesText": "Deal 3 damage to the Dummy."
+    "rulesText": "Deal 3 damage to Gary."
   },
   {
     "id": "stubbed_toe_hex",
@@ -2858,11 +2858,11 @@
       {
         "kind": "DealDamage",
         "amount": 6,
-        "target": "Dummy"
+        "target": "Gary"
       }
     ],
     "triggers": [],
-    "rulesText": "Deal 6 damage to the Dummy."
+    "rulesText": "Deal 6 damage to Gary."
   },
   {
     "id": "meteor_burp",
@@ -2875,11 +2875,11 @@
       {
         "kind": "DealDamage",
         "amount": 12,
-        "target": "Dummy"
+        "target": "Gary"
       }
     ],
     "triggers": [],
-    "rulesText": "Deal 12 damage to the Dummy."
+    "rulesText": "Deal 12 damage to Gary."
   },
   {
     "id": "couch_cushion_dig",
@@ -3048,11 +3048,11 @@
       {
         "kind": "DealDamage",
         "amount": 10,
-        "target": "Dummy"
+        "target": "Gary"
       }
     ],
     "triggers": [],
-    "rulesText": "Pay 5 life and deal 10 damage to the Dummy."
+    "rulesText": "Pay 5 life and deal 10 damage to Gary."
   },
   {
     "id": "herbal_tea",
@@ -3087,7 +3087,7 @@
       {
         "kind": "DealDamage",
         "amount": 2,
-        "target": "Dummy"
+        "target": "Gary"
       },
       {
         "kind": "Draw",
@@ -3096,7 +3096,7 @@
       }
     ],
     "triggers": [],
-    "rulesText": "Deal 2 damage to the Dummy and draw 1 card."
+    "rulesText": "Deal 2 damage to Gary and draw 1 card."
   },
   {
     "id": "fertilizer_bomb",
@@ -3207,11 +3207,11 @@
       {
         "kind": "DealDamage",
         "amount": 5,
-        "target": "Dummy"
+        "target": "Gary"
       }
     ],
     "triggers": [],
-    "rulesText": "Multiply the next amount any effect uses by 4 and deal 5 damage to the Dummy."
+    "rulesText": "Multiply the next amount any effect uses by 4 and deal 5 damage to Gary."
   },
   {
     "id": "double_vision",
@@ -3251,11 +3251,11 @@
       {
         "kind": "DealDamage",
         "amount": 4,
-        "target": "Dummy"
+        "target": "Gary"
       }
     ],
     "triggers": [],
-    "rulesText": "Gain 4 life and deal 4 damage to the Dummy."
+    "rulesText": "Gain 4 life and deal 4 damage to Gary."
   },
   {
     "id": "peek_and_poke",
@@ -3305,11 +3305,11 @@
       {
         "kind": "DealDamage",
         "amount": 1,
-        "target": "Dummy"
+        "target": "Gary"
       }
     ],
     "triggers": [],
-    "rulesText": "Add 1 charge, draw 1 card, gain 1 life and deal 1 damage to the Dummy."
+    "rulesText": "Add 1 charge, draw 1 card, gain 1 life and deal 1 damage to Gary."
   },
   {
     "id": "deep_breath",
@@ -3339,11 +3339,11 @@
       {
         "kind": "DealDamage",
         "amount": 1,
-        "target": "Dummy"
+        "target": "Gary"
       }
     ],
     "triggers": [],
-    "rulesText": "Deal 1 damage to the Dummy."
+    "rulesText": "Deal 1 damage to Gary."
   },
   {
     "id": "brain_static",
@@ -3405,11 +3405,11 @@
       {
         "kind": "DealDamage",
         "amount": 2,
-        "target": "Dummy"
+        "target": "Gary"
       }
     ],
     "triggers": [],
-    "rulesText": "Gain 8 life and deal 2 damage to the Dummy."
+    "rulesText": "Gain 8 life and deal 2 damage to Gary."
   },
   {
     "id": "shooting_star_snack",
@@ -3422,7 +3422,7 @@
       {
         "kind": "DealDamage",
         "amount": 8,
-        "target": "Dummy"
+        "target": "Gary"
       },
       {
         "kind": "GainLife",
@@ -3431,7 +3431,7 @@
       }
     ],
     "triggers": [],
-    "rulesText": "Deal 8 damage to the Dummy and gain 2 life."
+    "rulesText": "Deal 8 damage to Gary and gain 2 life."
   },
   {
     "id": "dig_dig_dig",
@@ -3547,26 +3547,26 @@
       {
         "kind": "DealDamage",
         "amount": 1,
-        "target": "Dummy"
+        "target": "Gary"
       },
       {
         "kind": "DealDamage",
         "amount": 1,
-        "target": "Dummy"
+        "target": "Gary"
       },
       {
         "kind": "DealDamage",
         "amount": 1,
-        "target": "Dummy"
+        "target": "Gary"
       },
       {
         "kind": "DealDamage",
         "amount": 1,
-        "target": "Dummy"
+        "target": "Gary"
       }
     ],
     "triggers": [],
-    "rulesText": "4 times, deal 1 damage to the Dummy."
+    "rulesText": "4 times, deal 1 damage to Gary."
   },
   {
     "id": "deep_dream_dive",

@@ -66,6 +66,7 @@ public partial class CardView : Control
         _rules.Size = new Vector2(292, 144);
         _rules.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _rules.VerticalAlignment = VerticalAlignment.Top;
+        _rules.ClipText = true;
         AddChild(_rules);
 
         if (_pending != null) Bind(_pending);
@@ -92,9 +93,29 @@ public partial class CardView : Control
 
         _name.Text = def.Name;
         _cost.Text = def.Type == CardType.Well ? "+" + def.WellCharge : def.Cost.ToString();
-        _cost.AddThemeColorOverride("font_color", def.Type == CardType.Well ? p.C : new Color("f4f5fa"));
+        _cost.AddThemeColorOverride(FontColor, def.Type == CardType.Well ? p.C : CostWhite);
         _type.Text = def.Limited ? $"{def.Type} - Limited" : def.Type.ToString();
-        _type.AddThemeColorOverride("font_color", p.C);
+        _type.AddThemeColorOverride(FontColor, p.C);
         _rules.Text = def.RulesText;
+        _rules.AddThemeFontSizeOverride(FontSize, RulesSize(def.RulesText.Length));
+    }
+
+    // Cached so a rebind does not convert a string to a new StringName per override.
+    private static readonly StringName FontColor = "font_color", FontSize = "font_size";
+    private static readonly Color CostWhite = new("f4f5fa");
+
+    /// <summary>
+    /// Largest rules font (22 down to 14) whose estimated wrapped lines fit the 292x144 body, so long
+    /// text shrinks instead of running past the frame. An estimate by length: no text shaping per bind.
+    /// </summary>
+    private static int RulesSize(int chars)
+    {
+        for (var s = 22; s > 14; s--)
+        {
+            var perLine = 292f / (s * 0.52f);
+            var lines = 144f / (s * 1.4f);
+            if (chars * 1.12f / perLine <= Mathf.Floor(lines)) return s;
+        }
+        return 14;
     }
 }

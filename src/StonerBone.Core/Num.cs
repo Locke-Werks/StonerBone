@@ -5,8 +5,8 @@ namespace StonerBone.Core;
 /// <summary>Arbitrary-size integer for damage, life and charge totals.</summary>
 public readonly struct Num : IComparable<Num>, IEquatable<Num>
 {
-    private static readonly BigInteger Million = 1_000_000;
-    private static readonly BigInteger Quadrillion = BigInteger.Pow(10, 15);
+    private static readonly BigInteger Thousand = 1000;
+    private static readonly string[] NamedSuffixes = { "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc" };
 
     public BigInteger Value { get; }
 
@@ -34,30 +34,91 @@ public readonly struct Num : IComparable<Num>, IEquatable<Num>
     public override string ToString() => Value.ToString();
 
     /// <summary>
-    /// Under 1,000,000: comma grouped. Up to 10^15: three significant digits with K/M/B/T.
-    /// Beyond: d.dde&lt;exp&gt;. Truncates rather than rounds so a value never displays as larger than it is.
+    /// Under 1000: the plain integer. From 1000: three significant digits and a suffix, K M B T Qa Qi
+    /// Sx Sp Oc No Dc, then aa, ab, ... zz, aaa and on (1e36 is aa). Truncates rather than rounds so a
+    /// value never displays as larger than it is. Never uses commas or an exponent.
     /// </summary>
     public string ToDisplay()
     {
         var sign = Value.Sign < 0 ? "-" : "";
         var abs = BigInteger.Abs(Value);
 
-        if (abs < Million)
-            return sign + ((long)abs).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+        if (abs < Thousand)
+            return sign + ((int)abs).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-        var digits = abs.ToString();
-        if (abs < Quadrillion)
+        var (exp, lead3) = LeadingDigits(abs);
+        var group = exp / 3;
+        var intDigits = exp % 3 + 1; // 1..3 digits before the point
+        var text = lead3.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var frac = text[intDigits..].TrimEnd('0');
+        return sign + text[..intDigits] + (frac.Length > 0 ? "." + frac : "") + Suffix(group);
+    }
+
+    /// <summary>The suffix for the thousands group (1 = K). Letters run aa..zz, then aaa.. and so on.</summary>
+    private static string Suffix(int group)
+    {
+        if (group < NamedSuffixes.Length) return NamedSuffixes[group];
+        var index = (long)group - NamedSuffixes.Length; // 0 = aa
+        var len = 2;
+        long span = 26 * 26;
+        while (index >= span)
         {
-            // 7..15 digits: 1M..999T. Group by thousands to pick the suffix.
-            var group = (digits.Length - 1) / 3; // 2=M, 3=B, 4=T
-            var suffix = group switch { 2 => "M", 3 => "B", _ => "T" };
-            var lead = digits.Length - group * 3; // 1..3 digits before the point
-            var decimals = 3 - lead; // keep exactly 3 significant digits
-            var frac = decimals > 0 ? "." + digits.Substring(lead, decimals) : "";
-            return $"{sign}{digits[..lead]}{frac}{suffix}";
+            index -= span;
+            len++;
+            span *= 26;
+        }
+        var chars = new char[len];
+        for (var i = len - 1; i >= 0; i--)
+        {
+            chars[i] = (char)('a' + (int)(index % 26));
+            index /= 26;
+        }
+        return new string(chars);
+    }
+
+    /// <summary>
+    /// Decimal exponent of <paramref name="abs"/> (digits - 1) and its leading three digits as 100..999.
+    /// BigInteger.ToString and division are quadratic, so a value with millions of digits takes its
+    /// magnitude from the top 64 bits and a double log10 instead. A double is only good to about 1e-10
+    /// there, so when the result lands near a three-digit boundary it is settled exactly by comparing
+    /// against multiples of a power of ten, which is linear in the size.
+    /// </summary>
+    private static (int Exp, int Lead3) LeadingDigits(BigInteger abs)
+    {
+        var bits = abs.GetBitLength();
+        if (bits < 1000)
+        {
+            var s = abs.ToString();
+            return (s.Length - 1, int.Parse(s.AsSpan(0, 3), provider: System.Globalization.CultureInfo.InvariantCulture));
         }
 
-        var exp = digits.Length - 1;
-        return $"{sign}{digits[0]}.{digits.Substring(1, 2)}e{exp}";
+        var shift = (int)(bits - 64);
+        var top = (double)(abs >> shift);
+        var log = Math.Log10(top) + shift * Math.Log10(2);
+        var exp = (int)Math.Floor(log);
+        var x = Math.Pow(10, log - exp) * 100;
+        var m = (int)Math.Floor(x);
+        if (x - m > 1e-5 && m + 1 - x > 1e-5 && m >= 100 && m <= 999)
+            return (exp, m);
+
+        // Near a boundary: clamp the guess into range and correct it with exact comparisons.
+        if (m >= 1000) { m = 100; exp++; }
+        else if (m < 100) { m = 999; exp--; }
+        while (true)
+        {
+            var p = BigInteger.Pow(10, exp - 2);
+            if (abs < m * p)
+            {
+                if (--m < 100) { m = 999; exp--; }
+            }
+            else if (abs >= (m + 1) * p)
+            {
+                if (++m >= 1000) { m = 100; exp++; }
+            }
+            else
+            {
+                return (exp, m);
+            }
+        }
     }
 }

@@ -5,7 +5,7 @@ namespace StonerBone.Core.Sim;
 /// <summary>Fixed target rules. Nothing here ever asks the player.</summary>
 public static class Targeting
 {
-    /// <summary>Permanents an effect lands on. Dummy and None select no permanent.</summary>
+    /// <summary>Permanents an effect lands on. Gary and None select no permanent.</summary>
     public static IReadOnlyList<Permanent> Permanents(TargetRule rule, Permanent source, RunState s, Rng rng) =>
         Permanents(rule, source, Engines(s), rng);
 

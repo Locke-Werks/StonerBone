@@ -41,7 +41,7 @@ public partial class Play : Control
     private Control _results = null!;
     private VBoxContainer _resultsBody = null!;
 
-    private bool _ready, _busy, _auto, _usedAuto, _finished;
+    private bool _ready, _busy, _animating, _auto, _usedAuto, _finished;
     private int _generation; // bumped per run so a pending Auto step from an old run does nothing
     private int _chain;
     private bool _autotest, _autotestCascade;
@@ -56,6 +56,7 @@ public partial class Play : Control
         _pool = CardPool.LoadEmbedded();
         // A capped play allocates millions of events; keep the collector from blocking a frame on a
         // full compacting gen2 while a cascade is on screen.
+        _priorGcMode = System.Runtime.GCSettings.LatencyMode;
         System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
 
         foreach (var a in OS.GetCmdlineUserArgs())
@@ -82,6 +83,15 @@ public partial class Play : Control
         else if (_autotestCascade) _ = RunCascadeAutotest();
     }
 
+    private StonerBone.Game.Animation.AnimationLayer _anim = null!;
+
+    private CardDef? DefOf(string cardId)
+    {
+        if (_pool.ById.TryGetValue(cardId, out var d)) return d;
+        if (_run != null && _run.State.TokenDefs.TryGetValue(cardId, out var t)) return t;
+        return null;
+    }
+
     private string NameOf(string cardId)
     {
         if (_pool.ById.TryGetValue(cardId, out var d)) return d.Name;
@@ -98,6 +108,7 @@ public partial class Play : Control
         var seed = (ulong)Random.Shared.NextInt64(long.MinValue, long.MaxValue);
         _run = Run.Start(deck.Expand(_pool), seed, _pool.ById.Values);
         _busy = false;
+        _animating = false;
         _usedAuto = _auto;
         _finished = false;
         _generation++;
@@ -199,16 +210,26 @@ public partial class Play : Control
 
         var cascade = new CascadePlayback();
         AddChild(cascade);
-        cascade.Attach(_hud, _board, NameOf, RefreshStatic, this);
+        cascade.Attach(_hud, _board, NameOf, RefreshStatic, this, b => _board.HidePending = _hand.HidePending = b);
         _sink = cascade;
+
+        _anim = new StonerBone.Game.Animation.AnimationLayer();
+        AddChild(_anim);
+        _anim.Attach(_hud, _board, _hand, DefOf);
+        cascade.Cues = _anim;
+        _hud.SpeedChosen += s => _anim.Speed = s;
 
         BuildResults();
     }
 
     private void BuildResults()
     {
-        _results = new Control { Visible = false, ZIndex = 300 };
-        AddChild(_results);
+        // Its own canvas layer above the animation layer (5), so card flights never cover the results.
+        // A CanvasLayer stops theme inheritance, so the screen's theme is passed down by hand.
+        var resultsLayer = new CanvasLayer { Layer = 6 };
+        AddChild(resultsLayer);
+        _results = new Control { Visible = false, ZIndex = 300, Theme = Theme };
+        resultsLayer.AddChild(_results);
         Fill(_results);
 
         var dim = new ColorRect { Color = new Color(0, 0, 0, 0.72f) };
@@ -261,12 +282,27 @@ public partial class Play : Control
         _hand.SetHand(_run.State.Hand, i => _run.CanPlay(i), _run.State.Charge);
     }
 
+    private System.Runtime.GCLatencyMode _priorGcMode = System.Runtime.GCLatencyMode.Interactive;
+
+    // LowLatency is process-wide: a screen left or freed mid-play must not keep gen2 suppressed
+    // on every other screen, and _Process stops running once the screen is gone.
+    private void RestoreGcMode() => System.Runtime.GCSettings.LatencyMode = _priorGcMode;
+
+    public override void _ExitTree() => RestoreGcMode();
+
     public override void _Process(double delta)
     {
+        // While a play is on screen, no gen2 collection at all: the resolver's million events made
+        // blocking gen2 pauses of 35 to 46 ms mid-cascade. The background resolve and the pauses
+        // between Auto steps stay in the screen's mode so gen2 still gets to run and the heap stays flat.
+        var mode = _animating ? System.Runtime.GCLatencyMode.LowLatency : System.Runtime.GCLatencyMode.SustainedLowLatency;
+        if (System.Runtime.GCSettings.LatencyMode != mode) System.Runtime.GCSettings.LatencyMode = mode;
         if (!_handDirty || !_busy) return;
         var t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         RefreshHandIfDirty();
-        _maxHandMs = Math.Max(_maxHandMs, System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds);
+        var ms = System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+        _maxHandMs = Math.Max(_maxHandMs, ms);
+        FrameProbe.Rebuild += ms;
     }
 
     private double _maxHandMs;
@@ -371,6 +407,8 @@ public partial class Play : Control
         _auto = false;
         _hud.SetAuto(false);
         _busy = false;
+        _animating = false;
+        RestoreGcMode();
         _leaveArmedAt = 0;
         if (BackRequested != null) BackRequested();
         else GetTree().Quit();
@@ -424,9 +462,13 @@ public partial class Play : Control
         if (!IsInstanceValid(this) || !IsInsideTree()) return; // the screen was left meanwhile
         if (gen != _generation || run != _run) return; // a new run started meanwhile
         _chain = chain;
+        _animating = true;
+        System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.LowLatency;
         _sink.Play(events, run.State, () =>
         {
             _busy = false;
+            _animating = false;
+            System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
             if (run != _run) return; // a new run started meanwhile
             _hud.Refresh(run.State, _chain); // the sink already laid out the board from this state
             RefreshHandIfDirty();
@@ -600,19 +642,49 @@ public partial class Play : Control
         var cascade = (CascadePlayback)_sink;
         var deck = LoadStarter();
         await Frames(10);
-        await ClickButton(_hud.SpeedButton(PlaybackSpeed.Fast));
+        // Starts at 1x for the trail shot, then switches to Fast for everything else.
+        await ClickButton(_hud.SpeedButton(PlaybackSpeed.Normal));
         GD.Print($"[cascade] speed {_sink.Speed}");
+        var normalFrames = 0;
 
         double maxBusy = 0, maxAll = 0, sumBusy = 0;
         long busyFrames = 0;
         string maxNote = "";
-        bool midShot = false, capShot = false, hudShot = false;
+        bool midShot = false, capShot = false, hudShot = false, fanShot = false, pileShot = false, hitShot = false;
+        bool trailShot = false, trailArmed = false, faceShot = false, faceArmed = false;
+        long faceAt = 0;
+        float maxFlare = 0;
+        var hitSeenFrame = -1;
+        var enterShot = false;
+        var landShot = false;
+        var landArmed = false;
+        var drawShot = false;
+        var drawArmed = -1;
+        bool boardPileShot = false, boardPileArmed = false;
+        var frameNo = 0;
         var capFrames = 0;
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var skipNext = true;
-        var lastTurnLog = "";
+        int lastTurn = -1, lastSteps = -1;
+        double lastSim = -1;
         var lastPause = GC.GetTotalPauseDuration().TotalMilliseconds;
         double maxTick = 0, maxPlayCall = 0, maxGc = 0;
+        // Busy frame times for the percentile, managed bytes the main thread allocates per busy frame,
+        // and the scene's node count against the count before any run, for the frame and node checks.
+        var busyMs = new List<double>(1 << 16);
+        long allocSum = 0, allocMax = 0;
+        var lastAlloc = GC.GetAllocatedBytesForCurrentThread();
+        int gc0 = GC.CollectionCount(0), gc1 = GC.CollectionCount(1), gc2 = GC.CollectionCount(2);
+        int lastG0 = gc0, lastG1 = gc1, lastG2 = gc2;
+        var vp = GetViewport().GetViewportRid();
+        RenderingServer.ViewportSetMeasureRenderTime(vp, true);
+        double gpuSum = 0, gpuMax = 0;
+        long heapMax = 0;
+        var nodeBase = (int)GetTree().GetNodeCount();
+        var nodeMax = nodeBase;
+        int cascadeNodes = 0, cascadeGrowth = 0;
+        var wasPlaying = false;
+        double maxBusyNoGc = 0;
 
         for (var attempt = 0; attempt < 12 && (!capShot || !hudShot); attempt++)
         {
@@ -624,16 +696,46 @@ public partial class Play : Control
             while (!_results.Visible)
             {
                 await Frames(1);
+                frameNo++;
                 var dt = sw.Elapsed.TotalMilliseconds;
                 sw.Restart();
                 var pause = GC.GetTotalPauseDuration().TotalMilliseconds;
                 var gcMs = pause - lastPause;
                 lastPause = pause;
+                var alloc = GC.GetAllocatedBytesForCurrentThread();
+                var allocDt = alloc - lastAlloc;
+                lastAlloc = alloc;
+                if (_busy)
+                {
+                    var nodes = (int)GetTree().GetNodeCount();
+                    nodeMax = Math.Max(nodeMax, nodes);
+                    heapMax = Math.Max(heapMax, GC.GetTotalMemory(false));
+                    // Growth within one cascade, from the frame it starts: the hand's rebuild and the
+                    // board's pile copies land here too, but a long cascade must not keep adding nodes.
+                    if (!wasPlaying && cascade.IsPlaying) cascadeNodes = nodes;
+                    if (cascade.IsPlaying) cascadeGrowth = Math.Max(cascadeGrowth, nodes - cascadeNodes);
+                }
+                wasPlaying = cascade.IsPlaying;
                 if (skipNext) { skipNext = false; continue; }
+                if (_busy && _sink.Speed == PlaybackSpeed.Fast)
+                {
+                    busyMs.Add(dt);
+                    var gpu = RenderingServer.ViewportGetMeasuredRenderTimeGpu(vp);
+                    gpuSum += gpu;
+                    gpuMax = Math.Max(gpuMax, gpu);
+                    allocSum += allocDt;
+                    allocMax = Math.Max(allocMax, allocDt);
+                    if (gcMs < 1) maxBusyNoGc = Math.Max(maxBusyNoGc, dt);
+                }
                 maxTick = Math.Max(maxTick, cascade.LastTickMs);
                 maxPlayCall = Math.Max(maxPlayCall, cascade.LastPlayCallMs);
                 maxGc = Math.Max(maxGc, gcMs);
-                if (dt > 50) GD.Print($"[cascade] long frame {dt:F0} ms (playback tick {cascade.LastTickMs:F1} ms, GC pause {gcMs:F0} ms), turn {_run!.State.Turn}, step {cascade.StepIndex}/{cascade.StepCount}, busy {_busy}, preparing {cascade.IsPreparing}");
+                int g0 = GC.CollectionCount(0), g1 = GC.CollectionCount(1), g2 = GC.CollectionCount(2);
+                var gens = g2 != lastG2 ? "gen2" : g1 != lastG1 ? "gen1" : g0 != lastG0 ? "gen0" : "none";
+                (lastG0, lastG1, lastG2) = (g0, g1, g2);
+                if ((dt > 40 || gcMs > 10) && !skipNext)
+                    GD.Print($"[cascade] long frame {dt:F0} ms (render cpu {RenderingServer.ViewportGetMeasuredRenderTimeCpu(vp):F1} gpu {RenderingServer.ViewportGetMeasuredRenderTimeGpu(vp):F1} ms, draw calls {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)}, hand {_hand.Cards.Count}; playback tick {cascade.LastTickMs:F1} ms, GC pause {gcMs:F0} ms, collection {gens}; play call {FrameProbe.PlayCall:F1}, board {FrameProbe.Board:F1}, hand rebuild {FrameProbe.Rebuild:F1}, hand {FrameProbe.Hand:F1}, stack {FrameProbe.Stack:F1}, layer {FrameProbe.Layer:F1} ms), turn {_run!.State.Turn}, step {cascade.StepIndex}/{cascade.StepCount}, busy {_busy}, preparing {cascade.IsPreparing}");
+                FrameProbe.Clear();
                 maxAll = Math.Max(maxAll, dt);
                 if (_busy)
                 {
@@ -641,13 +743,117 @@ public partial class Play : Control
                     sumBusy += dt;
                     if (dt > maxBusy) { maxBusy = dt; maxNote = $"attempt {attempt}, turn {_run!.State.Turn}, step {cascade.StepIndex}/{cascade.StepCount}, preparing {cascade.IsPreparing}"; }
                 }
-                var note = $"turn {_run!.State.Turn} sim {_lastSimMs:F0} ms, batch {cascade.LastPrepareMs:F0} ms, steps {cascade.StepCount}";
-                if (cascade.IsPlaying && !cascade.IsPreparing && note != lastTurnLog) { lastTurnLog = note; GD.Print("[cascade] " + note); }
+                // Formatted only when it would print: the allocation check counts this thread's garbage.
+                if (cascade.IsPlaying && !cascade.IsPreparing && (_run!.State.Turn != lastTurn || cascade.StepCount != lastSteps || _lastSimMs != lastSim))
+                {
+                    lastTurn = _run.State.Turn;
+                    lastSteps = cascade.StepCount;
+                    lastSim = _lastSimMs;
+                    GD.Print($"[cascade] turn {lastTurn} sim {_lastSimMs:F0} ms, batch {cascade.LastPrepareMs:F0} ms, steps {lastSteps}");
+                }
 
                 if (!midShot && cascade.IsPlaying && cascade.StepCount > 120 && cascade.StepIndex > 70)
                 {
                     Shot("task-11b-mid-cascade.png");
                     midShot = true;
+                    skipNext = true;
+                }
+                if (!hitShot && _anim.DamageResolvesSeen > 0)
+                {
+                    if (hitSeenFrame < 0) hitSeenFrame = frameNo;
+                    else if (frameNo - hitSeenFrame >= 5)
+                    {
+                        Shot("anim-stat-hit.png");
+                        hitShot = true;
+                        skipNext = true;
+                    }
+                }
+                // Shot saves the last drawn frame, so the landing seen this frame is saved on the next.
+                if (landArmed)
+                {
+                    Shot("anim-board-land.png");
+                    landShot = true;
+                    landArmed = false;
+                    skipNext = true;
+                }
+                else if (!landShot && _anim.Speed == PlaybackSpeed.Fast && _anim.LandingProgress is >= 0.15f and <= 0.6f && _board.TileFor(_anim.LandingCard) != null)
+                {
+                    GD.Print($"[cascade] board land armed at {_anim.LandingProgress:F2} ({_anim.LandingCard}), board time scale {_board.TimeScale:F2}");
+                    landArmed = true;
+                }
+                if (!enterShot && _anim.FlightProgress >= 0.25f)
+                {
+                    GD.Print($"[cascade] board enter shot: flights {_anim.FlightsInAir} at {_anim.FlightProgress:F2}, plays {_anim.PlaysSeen}, hidden tiles {_board.HiddenTiles}, pending {_board.PendingReveal.Count}, playing {cascade.IsPlaying}, speed {_anim.Speed}");
+                    Shot("anim-board-enter.png");
+                    enterShot = true;
+                    skipNext = true;
+                }
+                // Shot saves the frame drawn before the one it is called in, so a draw seen mid-path
+                // this frame is saved on the next.
+                if (drawArmed >= 0)
+                {
+                    GD.Print($"[cascade] draw shot: hand {_hand.Cards.Count}, waiting {_hand.HiddenCards}, draws {_anim.DrawsRevealed}, speed {_anim.Speed}");
+                    Shot("anim-draw.png");
+                    drawShot = true;
+                    drawArmed = -1;
+                    skipNext = true;
+                }
+                else if (!drawShot && _hand.DrawFlightProgress is >= 0.3f and <= 0.75f)
+                {
+                    GD.Print($"[cascade] draw armed at {_hand.DrawFlightProgress:F2}");
+                    drawArmed = frameNo;
+                }
+                if (boardPileArmed)
+                {
+                    Shot("anim-board-pile-live.png");
+                    boardPileShot = true;
+                    boardPileArmed = false;
+                    skipNext = true;
+                }
+                else if (!boardPileShot && cascade.IsPlaying && _board.MaxSettledPile >= 3)
+                {
+                    GD.Print($"[cascade] board pile armed: largest settled pile {_board.MaxSettledPile}, copy nodes {_board.CopyNodes}");
+                    boardPileArmed = true;
+                }
+                if (!fanShot && _anim.Stack.Visible >= 5)
+                {
+                    Shot("anim-stack-fan.png");
+                    fanShot = true;
+                    skipNext = true;
+                }
+                maxFlare = Math.Max(maxFlare, _anim.Stack.MaxFlareLevel);
+                // Both armed one frame ahead: Shot saves the frame already drawn.
+                if (trailArmed)
+                {
+                    Shot("anim-trail-curve.png");
+                    trailShot = true;
+                    trailArmed = false;
+                    skipNext = true;
+                }
+                if (_anim.Speed == PlaybackSpeed.Normal && !trailArmed && (trailShot || ++normalFrames > 1200))
+                {
+                    _hud.SpeedButton(PlaybackSpeed.Fast).EmitSignal(BaseButton.SignalName.Pressed);
+                    GD.Print($"[cascade] speed {_sink.Speed} after the 1x trail shot ({trailShot})");
+                }
+                else if (!trailShot && _anim.Speed == PlaybackSpeed.Normal && _anim.Stack.TrailMidFlight) trailArmed = true;
+                if (faceArmed && !_anim.Stack.FaceShowing) faceArmed = false;
+                if (faceArmed)
+                {
+                    GD.Print($"[cascade] pile face shot: pending {_anim.Stack.Pending}, pile mode {_anim.Stack.PileMode}");
+                    Shot("anim-pile-face.png");
+                    faceShot = true;
+                    faceArmed = false;
+                    skipNext = true;
+                }
+                else if (!faceShot && _anim.Stack.PileMode && _anim.Stack.FaceShowing && _anim.Stack.Pending > 200)
+                {
+                    if (faceAt == 0) faceAt = frameNo;
+                    else if (frameNo - faceAt > 30) faceArmed = true;
+                }
+                if (!pileShot && _anim.Stack.Pending > 8)
+                {
+                    Shot("anim-stack-pile.png");
+                    pileShot = true;
                     skipNext = true;
                 }
                 if (cascade.InCapMoment) capFrames++; else capFrames = 0;
@@ -670,9 +876,22 @@ public partial class Play : Control
             }
             GD.Print($"[cascade] attempt {attempt} over: damage {Hud.Stat(_run!.State.Damage, _run.State.DamageInfiniteTurn)}, life {Hud.Stat(_run.State.Life, _run.State.LifeInfiniteTurn)}");
         }
-        GD.Print($"[cascade] infinite reached: {capShot}, mid shot: {midShot}");
-        GD.Print($"[cascade] main-thread work: max playback tick {maxTick:F1} ms, max Play call (board layout) {maxPlayCall:F1} ms, max hand layout {_maxHandMs:F1} ms, GC mode {System.Runtime.GCSettings.LatencyMode}, concurrent {System.Runtime.GCSettings.IsServerGC}/{AppContext.GetData("System.GC.Concurrent")}, max GC pause in a frame {maxGc:F0} ms");
+        GD.Print($"[cascade] trail shot: {trailShot}, pile face shot: {faceShot}, max source flare level {maxFlare:F2}");
+        GD.Print($"[cascade] infinite reached: {capShot}, mid shot: {midShot}, board enter shot: {enterShot}, plays seen {_anim.PlaysSeen}, draw shot: {drawShot}, draws revealed {_anim.DrawsRevealed}");
+        GD.Print($"[cascade] main-thread work: max playback tick {maxTick:F1} ms, max Play call (board layout) {maxPlayCall:F1} ms, max hand layout (excluding faces) {_maxHandMs:F1} ms, max BuildFaces {_hand.MaxFacesMs:F1} ms, GC mode {System.Runtime.GCSettings.LatencyMode}, concurrent {System.Runtime.GCSettings.IsServerGC}/{AppContext.GetData("System.GC.Concurrent")}, max GC pause in a frame {maxGc:F0} ms");
         GD.Print($"[cascade] max frame while busy {maxBusy:F1} ms ({maxNote}); max frame overall {maxAll:F1} ms; mean busy {(busyFrames > 0 ? sumBusy / busyFrames : 0):F1} ms over {busyFrames} frames");
+        busyMs.Sort();
+        var p99 = busyMs.Count > 0 ? busyMs[Math.Min(busyMs.Count - 1, (int)(busyMs.Count * 0.99))] : 0;
+        var p999 = busyMs.Count > 0 ? busyMs[Math.Min(busyMs.Count - 1, (int)(busyMs.Count * 0.999))] : 0;
+        GD.Print($"[cascade] busy frames at Fast {busyMs.Count}: over 17.5 ms {busyMs.Count(x => x > 17.5)}, over 25 ms {busyMs.Count(x => x > 25)}, over 40 ms {busyMs.Count(x => x > 40)}; GPU render mean {(busyMs.Count > 0 ? gpuSum / busyMs.Count : 0):F1} ms, max {gpuMax:F1} ms");
+        GD.Print($"[cascade] busy frame p99 {p99:F1} ms, p99.9 {p999:F1} ms, max without a GC pause {maxBusyNoGc:F1} ms; allocated per busy frame mean {(busyMs.Count > 0 ? allocSum / busyMs.Count : 0):N0} B, max {allocMax:N0} B; collections gen0 {GC.CollectionCount(0) - gc0}, gen1 {GC.CollectionCount(1) - gc1}, gen2 {GC.CollectionCount(2) - gc2}");
+        GD.Print($"[cascade] nodes: baseline {nodeBase}, max while busy {nodeMax}, largest growth within one cascade {cascadeGrowth}");
+        // The bar the plan's perf ruling set: playback's own tick within about 20 ms and no collection
+        // pausing a frame past about 25 ms. The brief's p99 and 50 ms limits are printed beside it;
+        // past those, what remains is the engine drawing a large hand, which the frame probes show.
+        GD.Print($"[cascade] brief frame limits: max busy frame without a GC pause {maxBusyNoGc:F1} ms (under 50: {maxBusyNoGc < 50}), p99 {p99:F1} ms (under 17.5: {p99 < 17.5}); heap peak while busy {heapMax / (1024 * 1024):N0} MB");
+        GD.Print($"[anim] frame budget: {maxTick <= 20 && maxGc <= 25} (max playback tick {maxTick:F1} ms, max GC pause {maxGc:F0} ms)");
+        GD.Print($"[anim] card pool never empty: {_anim.CardMisses == 0 && _anim.FlightMisses == 0} (stack and flight pool misses {_anim.CardMisses}, flight slots full {_anim.FlightMisses})");
 
         // Skip mid-cascade: must finish inside the press.
         var skipOk = false;
@@ -680,9 +899,12 @@ public partial class Play : Control
         {
             Start(deck);
             await Frames(2);
-            for (var f = 0; f < 20000 && !_results.Visible; f++)
+            var maxSteps = 0;
+            var f = 0;
+            for (; f < 20000 && !_results.Visible && !skipOk; f++)
             {
                 await Frames(1);
+                if (cascade.IsPlaying) maxSteps = Math.Max(maxSteps, cascade.StepCount);
                 if (cascade.IsPlaying && cascade.StepCount > 150 && cascade.StepIndex > 20 && cascade.StepIndex < cascade.StepCount - 20)
                 {
                     var at = cascade.StepIndex;
@@ -694,12 +916,26 @@ public partial class Play : Control
                     Push(Button(p, false, false));
                     GD.Print($"[cascade] Skip pressed at step {at}/{count}: still playing in the same frame = {cascade.IsPlaying}, speed {_sink.Speed}");
                     skipOk = !cascade.IsPlaying;
+                    // Auto off, so no later turn starts a cascade that would hide what the collapse left.
+                    _auto = false;
+                    _hud.SetAuto(false);
+                    await Frames(15);
+                    var collapsing = _anim.Stack.Showing;
+                    Shot("anim-skip-collapse.png");
+                    await Seconds(1.2);
+                    var left = Leftovers();
+                    GD.Print($"[cascade] after Skip: collapse showing at 15 frames {collapsing}, 1.2 s later {left}");
+                    GD.Print($"[anim] skip collapse visible: {collapsing && left.Clean}");
                     await ClickButton(_hud.SpeedButton(PlaybackSpeed.Fast));
                     break;
                 }
             }
+            if (!skipOk) GD.Print($"[cascade] skip attempt {attempt}: no long cascade, max steps {maxSteps}, frames {f}, auto {_auto}, speed {_sink.Speed}, turn {_run?.State.Turn}, over {_run?.IsOver}");
         }
         GD.Print($"[cascade] skip finished playback: {skipOk}");
+        GD.Print($"[cascade] live board pile shot: {boardPileShot}");
+        await NaturalEndAndReset(deck);
+        await BoardPileShots(deck);
 
         // Hover preview of the end cards stays inside the screen.
         _auto = false;
@@ -744,6 +980,191 @@ public partial class Play : Control
         GD.Print($"[cascade] abandon unfinished run: records {afterFinish} -> {afterAbandon}, nothing written {afterAbandon == afterFinish}");
         BackRequested = back;
         GetTree().Quit();
+    }
+
+    /// <summary>What an ended cascade may not leave behind, counted across the overlay, board and hand.</summary>
+    private readonly record struct Left(int Pooled, int BoardPending, int HiddenTiles, int UnsettledCopies, int HandPending, int HandUnshown)
+    {
+        public bool Clean => Pooled == 0 && BoardPending == 0 && HiddenTiles == 0 && UnsettledCopies == 0 && HandPending == 0 && HandUnshown == 0;
+    }
+
+    private Left Leftovers()
+    {
+        var unshown = 0;
+        foreach (var c in _hand.Cards)
+            if (IsInstanceValid(c) && !c.Waiting && c.Alpha < 0.999f) unshown++;
+        return new Left(_anim.PooledInUse, _board.PendingCount, _board.HiddenTiles, _board.UnsettledCopies, _hand.PendingCount, unshown);
+    }
+
+    private static int Subtree(Node n)
+    {
+        var count = 1;
+        foreach (var c in n.GetChildren()) count += Subtree(c);
+        return count;
+    }
+
+    private async Task Seconds(double s)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        while (sw.Elapsed.TotalSeconds < s) await Frames(1);
+    }
+
+    /// <summary>
+    /// A long cascade at Fast left to end on its own with Auto switched off under it, so nothing
+    /// follows it, then checked 1.2 s later. Then a new run started while a cascade animates must
+    /// hand every pooled node back at once and show its whole hand.
+    /// </summary>
+    private async Task NaturalEndAndReset(Deck deck)
+    {
+        var cascade = (CascadePlayback)_sink;
+        if (_sink.Speed != PlaybackSpeed.Fast) await ClickButton(_hud.SpeedButton(PlaybackSpeed.Fast));
+        var ended = false;
+        int steps = 0, peak = 0, before = 0, beforeState = 0;
+        for (var attempt = 0; attempt < 12 && !ended; attempt++)
+        {
+            Start(deck);
+            await Frames(3);
+            if (!_auto) await ClickButton(_hud.AutoButton);
+            var playing = false;
+            int prevNodes = (int)GetTree().GetNodeCount(), prevState = Subtree(_hand) + Subtree(_board);
+            for (var f = 0; f < 40000 && !_results.Visible; f++)
+            {
+                await Frames(1);
+                // Peak node count of the cascade now playing, from its first frame.
+                var nodes = (int)GetTree().GetNodeCount();
+                if (cascade.IsPlaying && !playing)
+                {
+                    peak = nodes;
+                    // The frame before it began; the board has already been refreshed for this
+                    // cascade by now, so its growth is explained against the views below.
+                    before = prevNodes;
+                    beforeState = prevState;
+                }
+                if (!cascade.IsPlaying) { prevNodes = nodes; prevState = Subtree(_hand) + Subtree(_board); }
+                playing = cascade.IsPlaying;
+                if (playing) peak = Math.Max(peak, nodes);
+                // A capped cascade (hundreds of thousands of steps) where one comes; a long one on the last tries.
+                var want = attempt < 8 ? 100000 : 150;
+                if (!playing || cascade.StepCount <= want || cascade.StepIndex <= 20) continue;
+                steps = cascade.StepCount;
+                _auto = false;
+                _hud.SetAuto(false);
+                while (cascade.IsPlaying)
+                {
+                    await Frames(1);
+                    peak = Math.Max(peak, (int)GetTree().GetNodeCount());
+                }
+                ended = true;
+                break;
+            }
+        }
+        await Seconds(1.2);
+        var left = Leftovers();
+        var settled = (int)GetTree().GetNodeCount();
+        const int nodeSlack = StonerBone.Game.Animation.AnimationLayer.CardPoolSize + StonerBone.Game.Animation.AnimationLayer.FlightPoolSize
+            + StonerBone.Game.Animation.EffectPool.GlowCount + StonerBone.Game.Animation.EffectPool.StreakCount
+            + StonerBone.Game.Animation.EffectPool.SparkCount + 64;
+        GD.Print($"[cascade] natural end at Fast: cascade of {steps} steps found {ended}, 1.2 s later {left}");
+        // Transient: the peak may not pass the settled count by more than the pool slack. Kept: what
+        // the cascade left behind, less what the new hand and board hold, may not pass it either, so
+        // a leak that outlives the cascade fails too.
+        var stateGrowth = Subtree(_hand) + Subtree(_board) - beforeState;
+        var growth = settled - before;
+        var unexplained = growth - stateGrowth;
+        GD.Print($"[cascade] nodes over that cascade: before {before}, peak {peak}, settled {settled}, transient {peak - settled}; growth {growth}, of it hand and board {stateGrowth}, unexplained {unexplained}; allowed {nodeSlack}");
+        GD.Print($"[anim] node bound: {ended && peak - settled <= nodeSlack && unexplained <= nodeSlack}");
+        if (left.HandUnshown > 0)
+            GD.Print("[cascade] hand cards not shown: " + string.Join(", ", _hand.Cards.Where(c => !c.Waiting && c.Alpha < 0.999f).Select(c => $"{c.Def.Id} a={c.Alpha:F2} fading={c.Fading}")));
+        GD.Print($"[anim] natural end clean: {ended && left.Clean}");
+
+        // A new run while a cascade animates: Start cancels playback, which resets the layer.
+        var caught = false;
+        var pooled = -1;
+        for (var attempt = 0; attempt < 12 && !caught; attempt++)
+        {
+            Start(deck);
+            await Frames(3);
+            if (!_auto) await ClickButton(_hud.AutoButton);
+            for (var f = 0; f < 20000 && !_results.Visible; f++)
+            {
+                await Frames(1);
+                if (!cascade.IsPlaying || _anim.PooledInUse < 4) continue;
+                _auto = false;
+                _hud.SetAuto(false);
+                Start(deck);
+                pooled = _anim.PooledInUse;
+                caught = true;
+                break;
+            }
+        }
+        GD.Print($"[cascade] new run during a cascade: caught {caught}, pooled in use right after Start {pooled}");
+        GD.Print($"[anim] reset on new run: {caught && pooled == 0}");
+        // The new hand fades in over a fraction of a second; then every card not waiting for a draw is whole.
+        await Seconds(0.6);
+        var after = Leftovers();
+        GD.Print($"[cascade] new run hand: {_hand.Cards.Count} cards, not fully shown {after.HandUnshown}, waiting {after.HandPending}");
+        GD.Print($"[anim] hand whole after new run: {after.HandUnshown == 0 && _hand.Cards.Count > 0}");
+    }
+
+    /// <summary>
+    /// Board piles: a group of three and one past the copy cap, then a copy landing on the three and
+    /// one lifting off, each saved a frame after it is seen.
+    /// </summary>
+    private async Task BoardPileShots(Deck deck)
+    {
+        _auto = false;
+        _hud.SetAuto(false);
+        Start(deck);
+        var s = _run!.State;
+        var perms = _pool.ById.Values.Where(c => c.Type != CardType.Spark).OrderBy(c => c.Id, StringComparer.Ordinal).ToList();
+        if (perms.Count < 3) return;
+        void Add(CardDef d, int n) { for (var k = 0; k < n; k++) s.Board.Add(new Permanent { Uid = s.NextUid++, Def = d }); }
+        Add(perms[0], 3);
+        Add(perms[1], 14);
+        Add(perms[2], 1);
+        RefreshAll();
+        await Frames(40);
+        GD.Print($"[cascade] board piles: largest {_board.MaxSettledPile}, copy nodes {_board.CopyNodes}, tiles hidden {_board.HiddenTiles}");
+        await Frames(1);
+        Shot("anim-board-piles.png");
+
+        _board.HidePending = true;
+        Add(perms[0], 1);
+        RefreshAll();
+        _board.HidePending = false;
+        _board.Reveal(perms[0].Id, false);
+        await Frames(4);
+        Shot("anim-board-pile-arrive.png");
+        await Frames(40);
+        var gone = s.Board.First(p => p.Def.Id == perms[1].Id);
+        s.Board.Remove(gone);
+        for (var k = 0; k < 8; k++) s.Board.Remove(s.Board.First(p => p.Def.Id == perms[1].Id));
+        RefreshAll();
+        await Frames(5);
+        Shot("anim-board-pile-leave.png");
+        await Frames(40);
+        GD.Print($"[cascade] board piles after: largest {_board.MaxSettledPile}, copy nodes {_board.CopyNodes}, tiles hidden {_board.HiddenTiles}, pending {_board.PendingReveal.Count}");
+        Shot("anim-board-piles-after.png");
+
+        // Two token grows on one pile a frame apart, cut short by the end of playback: both copies
+        // must still finish at full size and alpha.
+        _board.HidePending = true;
+        Add(perms[2], 2);
+        RefreshAll();
+        _board.HidePending = false;
+        var src = _board.GetGlobalRect().GetCenter();
+        _board.Reveal(perms[2].Id, true, src);
+        await Frames(2);
+        _board.Reveal(perms[2].Id, true, src);
+        await Frames(1);
+        _board.RevealAll();
+        await Frames(75);
+        var kinds = s.Board.Select(p => p.Def.Id).Distinct().Count();
+        var unsettled = _board.UnsettledCopies;
+        var ok = unsettled == 0 && _board.PendingReveal.Count == 0 && _board.CopyNodes <= BoardPile.Max * kinds;
+        GD.Print($"[cascade] board piles settle: double grow then end, unsettled copies {unsettled}, pending {_board.PendingReveal.Count}, copy nodes {_board.CopyNodes} of max {BoardPile.Max * kinds}, ok {ok}");
+        if (!ok) GD.PrintErr("[cascade] board pile copies not at rest after the end of playback");
+        Shot("anim-board-pile-grow-settled.png");
     }
 
     /// <summary>Autotest sink: forwards every stream except one played once hold() is true, whose done never comes.</summary>

@@ -7,6 +7,7 @@ using Godot;
 using StonerBone.Core;
 using StonerBone.Core.Playback;
 using StonerBone.Core.Sim;
+using StonerBone.Game.Animation;
 using StonerBone.Game.Screens;
 
 namespace StonerBone.Game.Playback;
@@ -44,6 +45,7 @@ public partial class CascadePlayback : Control, IPlaybackSink
     private BoardView _board = null!;
     private Func<string, string> _nameOf = id => id;
     private Action _refreshStatic = () => { };
+    private Action<bool> _setHidePending = _ => { };
     private Control _shakeTarget = null!;
 
     private PlaybackSpeed _speed = PlaybackSpeed.Normal;
@@ -61,7 +63,19 @@ public partial class CascadePlayback : Control, IPlaybackSink
     private float _shakeAmp;
     private Vector2 _shakeBase;
     private bool _shaking;
-    private readonly Dictionary<Control, Tween> _pulses = new();
+    // Source pulses advance per frame from fixed slots: at Fast up to four start every frame, and a
+    // tween each (with its tweeners and property paths) was a steady stream of garbage.
+    private struct PulseSlot
+    {
+        public Control Tile;
+        public float T, Dur;
+    }
+
+    private const int PulseSlots = 16;
+    private const float PulseScale = 1.14f;
+    private static readonly Color PulseColor = new(1.9f, 1.75f, 1.2f);
+    private readonly PulseSlot[] _pulses = new PulseSlot[PulseSlots];
+    private int _pulseCount;
 
     private Label _ticker = null!, _inf = null!, _infSub = null!;
     private ColorRect _flash = null!;
@@ -76,19 +90,31 @@ public partial class CascadePlayback : Control, IPlaybackSink
     public int StepCount => _p?.Steps.Count ?? 0;
     public double LastPrepareMs { get; private set; }
 
+    /// <summary>Optional animation sink. Null keeps playback exactly as it was.</summary>
+    public ICueSink? Cues { get; set; }
+
+    private const int MaxCuesPerFrame = 4;
+    private int _cuesThisFrame;
+    private int _pendingTriggers;
+    private int _lastTriggerUid = -1;
+    private string _lastTriggerCard = "";
+    private bool _cancelling, _began;
+
     public PlaybackSpeed Speed
     {
         get => _speed;
         set
         {
             _speed = value;
+            if (Cues != null) Cues.Speed = value;
             if (value == PlaybackSpeed.Skip && _active) Finish();
         }
     }
 
     /// <summary>Wires the sink to the play screen. Call once, after this node is in the tree.</summary>
-    public void Attach(Hud hud, BoardView board, Func<string, string> nameOf, Action refreshStatic, Control shakeTarget)
+    public void Attach(Hud hud, BoardView board, Func<string, string> nameOf, Action refreshStatic, Control shakeTarget, Action<bool> setHidePending)
     {
+        _setHidePending = setHidePending;
         _hud = hud;
         _board = board;
         _nameOf = nameOf;
@@ -167,7 +193,7 @@ public partial class CascadePlayback : Control, IPlaybackSink
     {
         var t0 = Stopwatch.GetTimestamp();
         try { Start(events, finalState, done); }
-        finally { LastPlayCallMs = Stopwatch.GetElapsedTime(t0).TotalMilliseconds; }
+        finally { LastPlayCallMs = Stopwatch.GetElapsedTime(t0).TotalMilliseconds; FrameProbe.PlayCall += LastPlayCallMs; }
     }
 
     private void Start(IReadOnlyList<SimEvent> events, RunState finalState, Action done)
@@ -183,7 +209,10 @@ public partial class CascadePlayback : Control, IPlaybackSink
         _tail = 0;
 
         // Board and hand jump to the final layout so new permanents are there to pulse.
-        _refreshStatic();
+        // New tiles wait hidden for the cue that brings them in; Finish reveals any left over.
+        _setHidePending(_speed != PlaybackSpeed.Skip && events.Count > 0);
+        try { _refreshStatic(); }
+        finally { _setHidePending(false); }
 
         if (_speed == PlaybackSpeed.Skip || events.Count == 0)
         {
@@ -211,9 +240,14 @@ public partial class CascadePlayback : Control, IPlaybackSink
 
     public void Cancel()
     {
-        if (!_active) return;
-        _done = null;
-        Finish();
+        if (_active)
+        {
+            _done = null;
+            _cancelling = true;
+            Finish();
+            _cancelling = false;
+        }
+        Cues?.Reset();
     }
 
     // ------------------------------------------------------------------ preparation (any thread)
@@ -225,7 +259,37 @@ public partial class CascadePlayback : Control, IPlaybackSink
         public Num LifeStart, DamageStart;
         public bool LifeSeen, DamageSeen, CapDamage, CapLife;
         public double Ms;
+        // Running life and damage deltas before step b * SumBlock, built off the main thread. A
+        // folded beat can cover a thousand steps, and adding a thousand big Nums on the main thread
+        // made a megabyte of garbage a frame; with these a beat adds at most two partial blocks.
+        public Num[] CumLife = null!, CumDamage = null!;
+
+        /// <summary>Sum of life (or damage) deltas over steps [from, to).</summary>
+        public Num Sum(int from, int to, bool life)
+        {
+            if (to - from <= 2 * SumBlock) return Partial(from, to, life);
+            return Cum(to, life) - Cum(from, life);
+        }
+
+        private Num Cum(int i, bool life)
+        {
+            var b = i / SumBlock;
+            return (life ? CumLife : CumDamage)[b] + Partial(b * SumBlock, i, life);
+        }
+
+        private Num Partial(int from, int to, bool life)
+        {
+            var s = Num.Zero;
+            for (var i = from; i < to; i++)
+            {
+                var d = life ? Steps[i].LifeDelta : Steps[i].DamageDelta;
+                if (d != Num.Zero) s += d;
+            }
+            return s;
+        }
     }
+
+    private const int SumBlock = 64;
 
     private static Prepared Prepare(IReadOnlyList<SimEvent> events, IReadOnlyDictionary<int, string> known)
     {
@@ -248,6 +312,17 @@ public partial class CascadePlayback : Control, IPlaybackSink
             }
             p.Chain[i] = chain;
         }
+        var blocks = p.Steps.Count / SumBlock + 1;
+        p.CumLife = new Num[blocks];
+        p.CumDamage = new Num[blocks];
+        Num life = Num.Zero, damage = Num.Zero;
+        for (var i = 0; i < p.Steps.Count; i++)
+        {
+            if (i % SumBlock == 0) { p.CumLife[i / SumBlock] = life; p.CumDamage[i / SumBlock] = damage; }
+            if (p.Steps[i].LifeDelta != Num.Zero) life += p.Steps[i].LifeDelta;
+            if (p.Steps[i].DamageDelta != Num.Zero) damage += p.Steps[i].DamageDelta;
+        }
+        if (p.Steps.Count % SumBlock == 0) { p.CumLife[blocks - 1] = life; p.CumDamage[blocks - 1] = damage; }
         p.Ms = sw.Elapsed.TotalMilliseconds;
         return p;
     }
@@ -266,6 +341,11 @@ public partial class CascadePlayback : Control, IPlaybackSink
         _ticker.Text = "";
         _ticker.Modulate = Colors.White;
         _ticker.Visible = true;
+        _pendingTriggers = 0;
+        _lastTriggerUid = -1;
+        _lastTriggerCard = "";
+        _cuesThisFrame = 0;
+        if (Cues != null) { _began = true; Cues.Speed = _speed; Cues.Cue(new BeginCue(p.Steps.Count)); }
         PushHud();
     }
 
@@ -302,7 +382,9 @@ public partial class CascadePlayback : Control, IPlaybackSink
             _floats.StopAll();
         }
         UpdateShake(delta);
+        if (_pulseCount > 0) UpdatePulses((float)delta);
         _sinceFloat += delta;
+        _cuesThisFrame = 0;
         if (!_active) return;
 
         if (_p == null)
@@ -349,7 +431,10 @@ public partial class CascadePlayback : Control, IPlaybackSink
 
     private struct Beat
     {
-        public string CardId, Label;
+        public string CardId;
+        public string? Label;
+        public int Count, TopCount;
+        public bool SameSource;
         public Num Life, Damage;
         public double Weight;
     }
@@ -366,7 +451,7 @@ public partial class CascadePlayback : Control, IPlaybackSink
         }
 
         var k = StepsPerBeat();
-        Num life = Num.Zero, damage = Num.Zero;
+        var start = _index;
         var count = 0;
         var top = first;
         var sameSource = true;
@@ -374,57 +459,84 @@ public partial class CascadePlayback : Control, IPlaybackSink
         while (n < k && _index < steps.Count && !steps[_index].IsCap)
         {
             var s = steps[_index];
-            life += s.LifeDelta;
-            damage += s.DamageDelta;
             count += s.Count;
             if (s.SourceUid != first.SourceUid) sameSource = false;
             if (s.DamageDelta > top.DamageDelta || (top.DamageDelta == Num.Zero && s.LifeDelta > top.LifeDelta)) top = s;
+            if (Cues != null) EmitCue(s);
             _index++;
             n++;
         }
+        var life = _p.Sum(start, _index, true);
+        var damage = _p.Sum(start, _index, false);
         _life += life;
         _damage += damage;
         _chain = _p.Chain[_index - 1];
 
-        string label;
-        if (top.CardId.Length == 0) label = "";
-        else if (sameSource) label = count > 1 ? $"{_nameOf(top.CardId)} \u00d7{count:N0}" : _nameOf(top.CardId);
-        else label = top.Count > 1 ? $"{_nameOf(top.CardId)} \u00d7{top.Count:N0} and more" : $"{_nameOf(top.CardId)} and more";
+        // The label is formatted in Show, for the one beat a frame that is shown.
+        return new Beat { CardId = top.CardId, Count = count, TopCount = top.Count, SameSource = sameSource, Life = life, Damage = damage, Weight = Log10(damage) + Log10(life) * 0.5 };
+    }
 
-        return new Beat { CardId = top.CardId, Label = label, Life = life, Damage = damage, Weight = Log10(damage) + Log10(life) * 0.5 };
+    private string LabelFor(in Beat b)
+    {
+        if (b.Label != null) return b.Label;
+        if (b.CardId.Length == 0) return "";
+        if (b.SameSource) return b.Count > 1 ? $"{_nameOf(b.CardId)} \u00d7{((StonerBone.Core.Num)b.Count).ToDisplay()}" : _nameOf(b.CardId);
+        return b.TopCount > 1 ? $"{_nameOf(b.CardId)} \u00d7{((StonerBone.Core.Num)b.TopCount).ToDisplay()} and more" : $"{_nameOf(b.CardId)} and more";
+    }
+
+    /// <summary>
+    /// Turns one step into at most one cue. Past the per-frame cap, trigger counts fold into the next
+    /// TriggerCue so the totals still add up; other beats past the cap are dropped.
+    /// </summary>
+    private void EmitCue(PlaybackStep s)
+    {
+        var sink = Cues!;
+        switch (s.Kind)
+        {
+            case StepKind.Trigger:
+                _lastTriggerUid = s.SourceUid;
+                _lastTriggerCard = s.CardId;
+                if (_cuesThisFrame >= MaxCuesPerFrame) { _pendingTriggers += s.Count; return; }
+                _cuesThisFrame++;
+                sink.Cue(new TriggerCue(s.CardId, s.Count + _pendingTriggers));
+                _pendingTriggers = 0;
+                break;
+            case StepKind.Stat when s.SourceUid == _lastTriggerUid:
+                if (_cuesThisFrame >= MaxCuesPerFrame) return;
+                _cuesThisFrame++;
+                sink.Cue(new ResolveCue(s.CardId, s.Target, s.LifeDelta, s.DamageDelta, s.Count));
+                break;
+            case StepKind.Played:
+                if (_cuesThisFrame >= MaxCuesPerFrame) return;
+                _cuesThisFrame++;
+                sink.Cue(new PlayCue(s.CardId));
+                break;
+            case StepKind.Entered when s.IsToken:
+                if (_cuesThisFrame >= MaxCuesPerFrame) return;
+                _cuesThisFrame++;
+                sink.Cue(new TokenCue(s.CardId, _lastTriggerCard));
+                break;
+            case StepKind.Drawn:
+                if (_cuesThisFrame >= MaxCuesPerFrame) return;
+                _cuesThisFrame++;
+                sink.Cue(new DrawCue(s.CardId));
+                break;
+        }
     }
 
     private static double Log10(Num n) => n.Value.Sign > 0 ? BigInteger.Log10(n.Value) : 0;
 
-    /// <summary>
-    /// Num.ToDisplay goes through BigInteger.ToString, which is quadratic in the digit count; past a
-    /// cap a running total can be hundreds of thousands of digits and that one call stalls a frame
-    /// for seconds. Above 10^300 this reads the exponent from the bit length instead. Same format.
-    /// </summary>
-    public static string Display(Num n)
-    {
-        var v = n.Value;
-        if (v.IsZero || v.GetBitLength() < 1000) return n.ToDisplay();
-        var sign = v.Sign < 0 ? "-" : "";
-        var abs = BigInteger.Abs(v);
-        // Keep the top 64 bits for the mantissa; the dropped bits only move it by 2^-60.
-        var shift = (int)abs.GetBitLength() - 64;
-        var top = (double)(abs >> shift);
-        var log = Math.Log10(top) + shift * Math.Log10(2);
-        var exp = (long)Math.Floor(log);
-        var mant = Math.Pow(10, log - exp);
-        var hundredths = (long)Math.Floor(mant * 100 + 1e-9);
-        if (hundredths >= 1000) { hundredths /= 10; exp++; }
-        return $"{sign}{hundredths / 100}.{hundredths % 100:D2}e{exp}";
-    }
+    /// <summary>Num.ToDisplay reads the magnitude from the bit length, so it stays fast for huge totals.</summary>
+    public static string Display(Num n) => n.ToDisplay();
 
     private void Show(Beat b)
     {
         if (b.CardId.Length == 0 && b.Label == "INFINITE") return; // the cap moment draws itself
 
-        if (b.Label.Length > 0)
+        var label = LabelFor(b);
+        if (label.Length > 0)
         {
-            _ticker.Text = b.Label;
+            _ticker.Text = label;
             _ticker.PivotOffset = _ticker.Size / 2;
             _ticker.Scale = Vector2.One * 1.08f;
         }
@@ -468,21 +580,54 @@ public partial class CascadePlayback : Control, IPlaybackSink
     {
         if (cardId.Length == 0) return;
         var tile = _board.TileFor(cardId);
-        if (tile == null) return;
-        if (_pulses.TryGetValue(tile, out var old) && old.IsValid()) old.Kill();
+        // A tile waiting for its reveal, or mid enter, owns its own alpha and scale.
+        if (tile == null || !_board.IsSettled(cardId)) return;
+        // Restart the tile's own slot, else a free one, else the one closest to done.
+        var slot = -1;
+        for (var i = 0; i < _pulseCount; i++)
+        {
+            if (_pulses[i].Tile == tile) { slot = i; break; }
+            if (slot < 0 || _pulses[i].T / _pulses[i].Dur > _pulses[slot].T / _pulses[slot].Dur) slot = i;
+        }
+        if ((slot < 0 || _pulses[slot].Tile != tile) && _pulseCount < PulseSlots) slot = _pulseCount++;
+        else if (_pulses[slot].Tile != tile) EndPulse(ref _pulses[slot]);
         tile.PivotOffset = tile.Size / 2;
-        tile.Scale = Vector2.One * 1.14f;
-        tile.Modulate = new Color(1.9f, 1.75f, 1.2f);
-        var dur = _speed == PlaybackSpeed.Normal ? 0.22 : 0.12;
-        var tw = tile.CreateTween().SetParallel();
-        tw.TweenProperty(tile, "scale", Vector2.One, dur).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
-        tw.TweenProperty(tile, "modulate", Colors.White, dur);
-        _pulses[tile] = tw;
+        tile.Scale = Vector2.One * PulseScale;
+        tile.Modulate = PulseColor;
+        _pulses[slot] = new PulseSlot { Tile = tile, Dur = _speed == PlaybackSpeed.Normal ? 0.22f : 0.12f };
+    }
+
+    private void UpdatePulses(float dt)
+    {
+        for (var i = 0; i < _pulseCount; i++)
+        {
+            ref var p = ref _pulses[i];
+            if (!IsInstanceValid(p.Tile)) p.T = p.Dur;
+            else p.T += dt;
+            var k = Math.Min(1f, p.T / p.Dur);
+            if (k < 1f)
+            {
+                var e = 1f - (1f - k) * (1f - k); // Quad Out, as the tween used
+                p.Tile.Scale = Vector2.One * Mathf.Lerp(PulseScale, 1f, e);
+                p.Tile.Modulate = PulseColor.Lerp(Colors.White, k);
+                continue;
+            }
+            EndPulse(ref p);
+            _pulses[i] = _pulses[--_pulseCount];
+            _pulses[_pulseCount] = default;
+            i--;
+        }
+    }
+
+    private static void EndPulse(ref PulseSlot p)
+    {
+        if (p.Tile != null && IsInstanceValid(p.Tile)) { p.Tile.Scale = Vector2.One; p.Tile.Modulate = Colors.White; }
+        p = default;
     }
 
     private void TweenHud(double delta)
     {
-        var q = (int)(1024 * Math.Min(1.0, delta * 14));
+        var q = (int)(1024 * Math.Min(1.0, delta * 6));
         _shownLife = Approach(_shownLife, _life, q);
         _shownDamage = Approach(_shownDamage, _damage, q);
         _ticker.Scale = _ticker.Scale.Lerp(Vector2.One, (float)Math.Min(1.0, delta * 10));
@@ -491,8 +636,8 @@ public partial class CascadePlayback : Control, IPlaybackSink
 
     private static Num Approach(Num shown, Num target, int q)
     {
+        if (target.Value == shown.Value) return shown; // settled: compare before subtracting allocates
         var diff = target.Value - shown.Value;
-        if (diff.IsZero) return shown;
         var step = diff * q / 1024;
         return step.IsZero ? target : new Num(shown.Value + step);
     }
@@ -503,9 +648,19 @@ public partial class CascadePlayback : Control, IPlaybackSink
         var p = _p;
         var hideLife = p != null && p.CapLife && !_capShown;
         var hideDamage = p != null && p.CapDamage && !_capShown;
-        var life = s.LifeInfiniteTurn != null && !hideLife ? Hud.Stat(s.Life, s.LifeInfiniteTurn) : Display(_shownLife);
-        var damage = s.DamageInfiniteTurn != null && !hideDamage ? Hud.Stat(s.Damage, s.DamageInfiniteTurn) : Display(_shownDamage);
+        var life = s.LifeInfiniteTurn != null && !hideLife ? Hud.Stat(s.Life, s.LifeInfiniteTurn) : Shown(_shownLife, ref _lifeText);
+        var damage = s.DamageInfiniteTurn != null && !hideDamage ? Hud.Stat(s.Damage, s.DamageInfiniteTurn) : Shown(_shownDamage, ref _damageText);
         _hud.SetLive(life, damage, _chain);
+    }
+
+    // The counters are pushed every frame but settle long before a cascade ends; formatting an
+    // unchanged value again only makes garbage.
+    private (Num Value, string Text) _lifeText = (Num.Zero, "0"), _damageText = (Num.Zero, "0");
+
+    private static string Shown(Num n, ref (Num Value, string Text) cache)
+    {
+        if (n.Value != cache.Value.Value) cache = (n, Display(n));
+        return cache.Text;
     }
 
     // ------------------------------------------------------------------ the infinite moment
@@ -590,19 +745,29 @@ public partial class CascadePlayback : Control, IPlaybackSink
         if (!_active) return;
         _active = false;
         _prep = null; // a batch still running is simply dropped
+        var totalTriggers = _p is { Chain.Length: > 0 } pp ? pp.Chain[^1] : 0L;
         _p = null;
+        var began = _began;
+        _began = false;
         HideCap();
         _floats.StopAll();
         _ticker.Visible = false;
         StopShake();
-        foreach (var (tile, tw) in _pulses)
-        {
-            if (tw.IsValid()) tw.Kill();
-            if (IsInstanceValid(tile)) { tile.Scale = Vector2.One; tile.Modulate = Colors.White; }
-        }
-        _pulses.Clear();
+        for (var i = 0; i < _pulseCount; i++) EndPulse(ref _pulses[i]);
+        _pulseCount = 0;
+        // Without an EndCue nothing else reveals tiles a cancelled or never-begun playback hid.
+        if (!began || _cancelling || Cues == null) _board.RevealAll();
         var done = _done;
         _done = null;
-        done?.Invoke();
+        // Only after a BeginCue, so the sink never sees an End with no Begin. A throwing sink must
+        // not strand the screen without its done callback.
+        try
+        {
+            if (began && Cues != null && !_cancelling) Cues.Cue(new EndCue(_speed == PlaybackSpeed.Skip, totalTriggers));
+        }
+        finally
+        {
+            done?.Invoke();
+        }
     }
 }
