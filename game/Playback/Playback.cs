@@ -7,6 +7,7 @@ using Godot;
 using StonerBone.Core;
 using StonerBone.Core.Playback;
 using StonerBone.Core.Sim;
+using StonerBone.Game.Animation;
 using StonerBone.Game.Screens;
 
 namespace StonerBone.Game.Playback;
@@ -76,12 +77,23 @@ public partial class CascadePlayback : Control, IPlaybackSink
     public int StepCount => _p?.Steps.Count ?? 0;
     public double LastPrepareMs { get; private set; }
 
+    /// <summary>Optional animation sink. Null keeps playback exactly as it was.</summary>
+    public ICueSink? Cues { get; set; }
+
+    private const int MaxCuesPerFrame = 4;
+    private int _cuesThisFrame;
+    private int _pendingTriggers;
+    private int _lastTriggerUid = -1;
+    private string _lastTriggerCard = "";
+    private bool _cancelling;
+
     public PlaybackSpeed Speed
     {
         get => _speed;
         set
         {
             _speed = value;
+            if (Cues != null) Cues.Speed = value;
             if (value == PlaybackSpeed.Skip && _active) Finish();
         }
     }
@@ -211,9 +223,14 @@ public partial class CascadePlayback : Control, IPlaybackSink
 
     public void Cancel()
     {
-        if (!_active) return;
-        _done = null;
-        Finish();
+        if (_active)
+        {
+            _done = null;
+            _cancelling = true;
+            Finish();
+            _cancelling = false;
+        }
+        Cues?.Reset();
     }
 
     // ------------------------------------------------------------------ preparation (any thread)
@@ -266,6 +283,11 @@ public partial class CascadePlayback : Control, IPlaybackSink
         _ticker.Text = "";
         _ticker.Modulate = Colors.White;
         _ticker.Visible = true;
+        _pendingTriggers = 0;
+        _lastTriggerUid = -1;
+        _lastTriggerCard = "";
+        _cuesThisFrame = 0;
+        if (Cues != null) { Cues.Speed = _speed; Cues.Cue(new BeginCue(p.Steps.Count)); }
         PushHud();
     }
 
@@ -303,6 +325,7 @@ public partial class CascadePlayback : Control, IPlaybackSink
         }
         UpdateShake(delta);
         _sinceFloat += delta;
+        _cuesThisFrame = 0;
         if (!_active) return;
 
         if (_p == null)
@@ -379,6 +402,7 @@ public partial class CascadePlayback : Control, IPlaybackSink
             count += s.Count;
             if (s.SourceUid != first.SourceUid) sameSource = false;
             if (s.DamageDelta > top.DamageDelta || (top.DamageDelta == Num.Zero && s.LifeDelta > top.LifeDelta)) top = s;
+            if (Cues != null) EmitCue(s);
             _index++;
             n++;
         }
@@ -392,6 +416,46 @@ public partial class CascadePlayback : Control, IPlaybackSink
         else label = top.Count > 1 ? $"{_nameOf(top.CardId)} \u00d7{top.Count:N0} and more" : $"{_nameOf(top.CardId)} and more";
 
         return new Beat { CardId = top.CardId, Label = label, Life = life, Damage = damage, Weight = Log10(damage) + Log10(life) * 0.5 };
+    }
+
+    /// <summary>
+    /// Turns one step into at most one cue. Past the per-frame cap, trigger counts fold into the next
+    /// TriggerCue so the totals still add up; other beats past the cap are dropped.
+    /// </summary>
+    private void EmitCue(PlaybackStep s)
+    {
+        var sink = Cues!;
+        switch (s.Kind)
+        {
+            case StepKind.Trigger:
+                _lastTriggerUid = s.SourceUid;
+                _lastTriggerCard = s.CardId;
+                if (_cuesThisFrame >= MaxCuesPerFrame) { _pendingTriggers += s.Count; return; }
+                _cuesThisFrame++;
+                sink.Cue(new TriggerCue(s.CardId, s.Count + _pendingTriggers));
+                _pendingTriggers = 0;
+                break;
+            case StepKind.Stat when s.SourceUid == _lastTriggerUid:
+                if (_cuesThisFrame >= MaxCuesPerFrame) return;
+                _cuesThisFrame++;
+                sink.Cue(new ResolveCue(s.CardId, s.Target, s.LifeDelta, s.DamageDelta, s.Count));
+                break;
+            case StepKind.Played:
+                if (_cuesThisFrame >= MaxCuesPerFrame) return;
+                _cuesThisFrame++;
+                sink.Cue(new PlayCue(s.CardId));
+                break;
+            case StepKind.Entered when s.IsToken:
+                if (_cuesThisFrame >= MaxCuesPerFrame) return;
+                _cuesThisFrame++;
+                sink.Cue(new TokenCue(s.CardId, _lastTriggerCard));
+                break;
+            case StepKind.Drawn:
+                if (_cuesThisFrame >= MaxCuesPerFrame) return;
+                _cuesThisFrame++;
+                sink.Cue(new DrawCue(s.CardId));
+                break;
+        }
     }
 
     private static double Log10(Num n) => n.Value.Sign > 0 ? BigInteger.Log10(n.Value) : 0;
@@ -590,7 +654,9 @@ public partial class CascadePlayback : Control, IPlaybackSink
         if (!_active) return;
         _active = false;
         _prep = null; // a batch still running is simply dropped
+        var totalTriggers = _p is { Chain.Length: > 0 } pp ? pp.Chain[^1] : 0L;
         _p = null;
+        if (Cues != null && !_cancelling) Cues.Cue(new EndCue(_speed == PlaybackSpeed.Skip, totalTriggers));
         HideCap();
         _floats.StopAll();
         _ticker.Visible = false;
