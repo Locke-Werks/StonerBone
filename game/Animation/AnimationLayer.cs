@@ -17,13 +17,17 @@ namespace StonerBone.Game.Animation;
 /// </summary>
 public partial class AnimationLayer : CanvasLayer, ICueSink
 {
+    /// <summary>Copies for the stack: a full fan, the cards still leaving it, and the pile face.</summary>
     public const int CardPoolSize = 24;
+    /// <summary>Copies for play and token flights, apart from the stack's so neither can starve the other.</summary>
+    public const int FlightPoolSize = 12;
 
     private Hud _hud = null!;
     private BoardView _board = null!;
     private HandView _hand = null!;
     private Func<string, CardDef?> _defOf = _ => null;
     private CardCopyPool _cards = null!;
+    private CardCopyPool _flightCards = null!;
     private EffectPool _fx = null!;
     private readonly List<Tween> _tweens = new();
     private int _pruneAt = 32;
@@ -38,6 +42,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
     }
 
     public CardCopyPool Cards => _cards;
+    public CardCopyPool FlightCards => _flightCards;
     public StackView Stack => _stack;
     public EffectPool Effects => _fx;
     public StatFx Stats => _statFx;
@@ -48,7 +53,10 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
     public long PlaysSeen { get; private set; }
 
     /// <summary>Pooled nodes currently out, for the autotest.</summary>
-    public int PooledInUse => (_cards?.InUse ?? 0) + (_fx?.InUse ?? 0);
+    public int PooledInUse => (_cards?.InUse ?? 0) + (_flightCards?.InUse ?? 0) + (_fx?.InUse ?? 0);
+
+    /// <summary>Card copies refused because a pool was empty, stack and flight pools together.</summary>
+    public long CardMisses => (_cards?.Misses ?? 0) + (_flightCards?.Misses ?? 0);
 
     public PlaybackSpeed Speed
     {
@@ -70,6 +78,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         _defOf = defOf;
         var scene = GD.Load<PackedScene>("res://Art/CardView.tscn");
         _cards = new CardCopyPool(this, scene, CardPoolSize);
+        _flightCards = new CardCopyPool(this, scene, FlightPoolSize);
         _fx = new EffectPool(this);
         _stack = new StackView(this);
         AddChild(_stack);
@@ -208,10 +217,12 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
 
     public override void _Process(double delta)
     {
+        var t0 = FrameProbe.Now();
         _statFx?.Update(delta);
         if (_flightCount > 0) UpdateFlights((float)delta);
         if (_glowCount > 0) UpdateGlows((float)delta);
         if (_drawCount > 0) RetryDraws();
+        FrameProbe.Layer += FrameProbe.Since(t0);
     }
 
     // ------------------------------------------------------------------ draws
@@ -227,7 +238,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
     /// <summary>A drawn card arcs from the deck corner into its slot while its neighbours spread.</summary>
     private void OnDraw(DrawCue c)
     {
-        if (_drawCount == 0 && _hand.RevealNext(c.CardId, DeckPoint)) { DrawsRevealed++; return; }
+        if (_drawCount == 0 && _hand.RevealNext(DeckPoint)) { DrawsRevealed++; return; }
         if (!_hand.AwaitingReveal) return;
         // Full: dropped, and EndCue fades the card in.
         if (_drawCount == DrawQueueSize) return;
@@ -238,7 +249,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
     {
         while (_drawCount > 0)
         {
-            if (!_hand.RevealNext("", DeckPoint))
+            if (!_hand.RevealNext(DeckPoint))
             {
                 // Nothing will ever come for these: the rebuild ran and added no card.
                 if (!_hand.AwaitingReveal) ClearDraws();
@@ -266,7 +277,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         public bool Landed;
     }
 
-    private readonly Flight[] _flights = new Flight[CardPoolSize];
+    private readonly Flight[] _flights = new Flight[FlightPoolSize];
     private int _flightCount;
     public int FlightsInAir => _flightCount;
 
@@ -304,7 +315,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
     {
         PlaysSeen++;
         var def = _defOf(c.CardId);
-        var v = def != null && _flightCount < _flights.Length ? _cards.Take(def) : null;
+        var v = def != null && _flightCount < _flights.Length ? _flightCards.Take(def) : null;
         if (v == null) { _board.Reveal(c.CardId, false); return; }
         // From the hand card itself, which the hand hides as the copy takes its place.
         var from = DeckPoint + new Vector2(HandView.SmallSize.X / 2, -HandView.SmallSize.Y / 2);
@@ -377,7 +388,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
             var h = Math.Min(1f, f.T / Math.Max(0.001f, f.Hold));
             f.View.Modulate = new Color(1, 1, 1, h < 0.5f ? 1 : 2 - 2 * h);
             if (h < 1f) continue;
-            _cards.Give(f.View);
+            _flightCards.Give(f.View);
             _flights[i] = _flights[--_flightCount];
             _flights[_flightCount] = default;
             i--;
@@ -433,7 +444,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         // A copy arcs out of the source, growing from a fifth of tile size; without one the tile
         // grows in place about the source side.
         var def = _defOf(c.CardId);
-        var v = def != null && _flightCount < _flights.Length ? _cards.Take(def) : null;
+        var v = def != null && _flightCount < _flights.Length ? _flightCards.Take(def) : null;
         if (v == null) { _board.Reveal(c.CardId, true, src); return; }
         var small = BoardView.TileScaleValue * 0.2f;
         Launch(v, c.CardId, src, small, BoardView.TileScaleValue * 1.15f, 1.2f);
@@ -445,7 +456,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         for (var i = 0; i < _flightCount; i++)
         {
             ref var f = ref _flights[i];
-            if (IsInstanceValid(f.View)) _cards.Give(f.View);
+            if (IsInstanceValid(f.View)) _flightCards.Give(f.View);
             if (_board != null && IsInstanceValid(_board)) _board.Reveal(f.CardId, false);
             f = default;
         }
@@ -480,6 +491,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         ClearDraws();
         if (_hand != null && IsInstanceValid(_hand)) _hand.ResetMotion();
         _cards?.GiveAll();
+        _flightCards?.GiveAll();
         _fx?.GiveAll();
     }
 

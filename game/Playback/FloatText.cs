@@ -33,7 +33,7 @@ public partial class FloatText : Label
     public void Launch(string text, Color color, int fontSize, Vector2 at)
     {
         Text = text;
-        AddThemeColorOverride("font_color", color);
+        AddThemeColorOverride(FontColor, color);
         // One font size for every float, sized by Scale: each new font size rasterizes a fresh glyph
         // set, and a size per magnitude made frames stall mid-cascade.
         _size = fontSize / (float)BaseFont;
@@ -45,12 +45,19 @@ public partial class FloatText : Label
         Scale = Vector2.One * 1.35f * _size;
         Modulate = Colors.White;
         Visible = true;
+        SetProcess(true);
     }
+
+    private static readonly StringName FontColor = "font_color";
+
+    // Idle labels skip _Process: a pool of 48 otherwise costs 48 script calls every frame.
+    public override void _Ready() => SetProcess(Active);
 
     public void Stop()
     {
         _age = Life;
         Visible = false;
+        SetProcess(false);
     }
 
     public override void _Process(double delta)

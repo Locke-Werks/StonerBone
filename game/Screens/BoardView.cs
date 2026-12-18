@@ -137,6 +137,9 @@ public partial class BoardView : PanelContainer
     private readonly HashSet<string> _pending = new();
     public IReadOnlyCollection<string> PendingReveal => _pending;
 
+    /// <summary>Card ids with copies still waiting for a reveal.</summary>
+    public int PendingCount => _pending.Count;
+
     private readonly HashSet<Control> _leaving = new();
     private readonly List<BoardPile> _active = new();
     private readonly List<BoardPile> _toMake = new();
@@ -422,6 +425,13 @@ public partial class BoardView : PanelContainer
     }
 
     public override void _Process(double delta)
+    {
+        var t0 = StonerBone.Game.Playback.FrameProbe.Now();
+        Tick(delta);
+        StonerBone.Game.Playback.FrameProbe.Board += StonerBone.Game.Playback.FrameProbe.Since(t0);
+    }
+
+    private void Tick(double delta)
     {
         if (_toMake.Count > 0)
         {

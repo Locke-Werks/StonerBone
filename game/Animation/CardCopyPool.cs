@@ -14,7 +14,6 @@ public sealed class CardCopyPool
 {
     private readonly CardView[] _all;
     private readonly CardDef?[] _bound;
-    private readonly Stack<int> _free;
     private readonly Dictionary<CardView, int> _index;
     private readonly bool[] _out;
 
@@ -23,9 +22,8 @@ public sealed class CardCopyPool
         _all = new CardView[size];
         _bound = new CardDef?[size];
         _out = new bool[size];
-        _free = new Stack<int>(size);
         _index = new Dictionary<CardView, int>(size);
-        for (var i = size - 1; i >= 0; i--)
+        for (var i = 0; i < size; i++)
         {
             var v = scene.Instantiate<CardView>();
             v.Visible = false;
@@ -34,21 +32,30 @@ public sealed class CardCopyPool
             HandCard.IgnoreMouse(v);
             _all[i] = v;
             _index[v] = i;
-            _free.Push(i);
         }
     }
 
+    public int Size => _all.Length;
     public int InUse { get; private set; }
+
+    /// <summary>Takes refused because every copy was out; for the autotest's pool check.</summary>
+    public long Misses { get; private set; }
 
     /// <summary>A visible, reset copy bound to this card, or null when all are in flight.</summary>
     public CardView? Take(CardDef def)
     {
-        if (_free.Count == 0) return null;
-        var i = _free.Pop();
+        // A free copy already showing this card skips the rebind (labels, theme and shader params).
+        var i = -1;
+        for (var k = 0; k < _all.Length; k++)
+        {
+            if (_out[k]) continue;
+            if (ReferenceEquals(_bound[k], def)) { i = k; break; }
+            if (i < 0) i = k;
+        }
+        if (i < 0) { Misses++; return null; }
         _out[i] = true;
         InUse++;
         var v = _all[i];
-        // Bind rebuilds labels and shader params, so skip it when the copy already shows this card.
         if (!ReferenceEquals(_bound[i], def))
         {
             v.Bind(def);
@@ -67,7 +74,6 @@ public sealed class CardCopyPool
         InUse--;
         Park(v);
         v.Visible = false;
-        _free.Push(i);
     }
 
     /// <summary>Returns every copy still out.</summary>

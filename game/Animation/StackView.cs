@@ -24,7 +24,7 @@ public partial class StackView : Control
 
     private readonly AnimationLayer _layer;
     private readonly List<CardView> _fan = new(MaxVisible + 1);
-    private readonly Dictionary<CanvasItem, Tween> _motion = new(64);
+    private Tween? _collapse;
     private readonly Panel[] _plates = new Panel[MaxPlates];
     private readonly StyleBoxFlat _plateStyle, _pileFrame;
     private readonly Panel _pileGlow;
@@ -190,14 +190,20 @@ public partial class StackView : Control
         // hands its streak back.
         Trail(from, ctrl, to, new Color(1f, 0.82f, 0.4f, 0.85f), (float)flight, false);
 
-        var tw = Track(v);
-        tw.SetParallel();
-        tw.TweenMethod(Callable.From<float>(t => v.Position = TopLeftFor(Curves.Bezier(from, ctrl, to, t))), 0f, 1f, flight)
-            .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
-        tw.TweenProperty(v, "scale", Vector2.One * scale, flight).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-        tw.TweenProperty(v, "modulate:a", 1f, flight * 0.4f);
-        tw.Chain().TweenCallback(Callable.From(() => LandGlow(to, scale)));
-        tw.TweenProperty(v, "modulate", Colors.White, land);
+        // Arcs in, swelling to stack size and fading in over the first 40%; a glow where it lands,
+        // then the flash on it settles to white.
+        ref var m = ref Track(v);
+        m.A = new Seg
+        {
+            Dur = (float)flight, Pos = PosMode.Bezier, PosTo = TopLeftFor(to), Ctrl = TopLeftFor(ctrl), PosEase = EaseKind.SineInOut,
+            Scale = true, ScaleTo = scale, ScaleEase = EaseKind.CubicOut,
+            Mod = ModMode.Alpha, ModTo = Colors.White, ModFrac = 0.4f,
+            End = EndAction.LandGlow,
+        };
+        m.GlowAt = to;
+        m.GlowScale = scale;
+        m.B = new Seg { Dur = (float)land, Mod = ModMode.Color, ModTo = Colors.White, ModFrac = 1f };
+        m.HasB = true;
     }
 
     /// <summary>The newest card resolves: it flashes, a beam goes to the target, it fades and the fan settles.</summary>
@@ -218,10 +224,10 @@ public partial class StackView : Control
         _fan.RemoveAt(_fan.Count - 1);
         var from = v.Position + CardView.CardSize / 2;
         Beam(from, to, beam, dur);
-        var tw = Track(v);
-        tw.TweenProperty(v, "modulate", new Color(2.2f, 2.0f, 1.6f, 1f), dur * 0.3f);
-        tw.TweenProperty(v, "modulate", new Color(1.4f, 1.3f, 1.1f, 0f), dur * 0.7f);
-        tw.TweenCallback(Callable.From(() => Release(v)));
+        ref var m = ref Track(v);
+        m.A = new Seg { Dur = (float)(dur * 0.3), Mod = ModMode.Color, ModTo = new Color(2.2f, 2.0f, 1.6f, 1f), ModFrac = 1f };
+        m.B = new Seg { Dur = (float)(dur * 0.7), Mod = ModMode.Color, ModTo = new Color(1.4f, 1.3f, 1.1f, 0f), ModFrac = 1f, End = EndAction.Release };
+        m.HasB = true;
         Settle(AnimTiming.Drain * Speed);
     }
 
@@ -245,12 +251,14 @@ public partial class StackView : Control
         {
             var v = _fan[i];
             var delay = (n - 1 - i) * per * 0.5;
-            var tw = Track(v);
-            tw.SetParallel();
-            tw.TweenProperty(v, "position:x", SlotCenter(i).X - CardView.CardSize.X / 2 + CardPx.X * 1.4f, slide).SetDelay(delay)
-                .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
-            tw.TweenProperty(v, "modulate", new Color(1, 1, 1, 0), slide).SetDelay(delay);
-            tw.Chain().TweenCallback(Callable.From(() => Release(v)));
+            ref var m = ref Track(v);
+            m.A = new Seg
+            {
+                Delay = (float)delay, Dur = (float)slide,
+                Pos = PosMode.X, PosTo = new Vector2(SlotCenter(i).X - CardView.CardSize.X / 2 + CardPx.X * 1.4f, 0), PosEase = EaseKind.CubicIn,
+                Mod = ModMode.Color, ModTo = new Color(1, 1, 1, 0), ModFrac = 1f,
+                End = EndAction.Release,
+            };
         }
         _fan.Clear();
         PileMode = false;
@@ -275,14 +283,22 @@ public partial class StackView : Control
         for (var i = 0; i < _fan.Count; i++)
         {
             var v = _fan[i];
-            var tw = Track(v);
-            tw.SetParallel();
-            tw.TweenProperty(v, "position", TopLeftFor(c + new Vector2(-i * 2f, i * 2f)), gather).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-            tw.TweenProperty(v, "scale", Vector2.One * CardScale, gather);
-            tw.TweenProperty(v, "modulate", Colors.White, gather);
-            tw.Chain().TweenProperty(v, "position", TopLeftFor(c + off), leave).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
-            tw.TweenProperty(v, "modulate:a", 0f, leave);
-            tw.Chain().TweenCallback(Callable.From(() => Release(v)));
+            ref var m = ref Track(v);
+            m.A = new Seg
+            {
+                Dur = (float)gather,
+                Pos = PosMode.Line, PosTo = TopLeftFor(c + new Vector2(-i * 2f, i * 2f)), PosEase = EaseKind.CubicOut,
+                Scale = true, ScaleTo = CardScale,
+                Mod = ModMode.Color, ModTo = Colors.White, ModFrac = 1f,
+            };
+            m.B = new Seg
+            {
+                Dur = (float)leave,
+                Pos = PosMode.Line, PosTo = TopLeftFor(c + off), PosEase = EaseKind.CubicIn,
+                Mod = ModMode.Alpha, ModTo = new Color(1, 1, 1, 0), ModFrac = 1f,
+                End = EndAction.Release,
+            };
+            m.HasB = true;
         }
         _fan.Clear();
         PileMode = false;
@@ -290,7 +306,9 @@ public partial class StackView : Control
         _pending = 0;
         // The pile holds its place through the gather, then fades as the cards leave.
         _pileTarget = 1f;
-        var pt = _layer.NewTween();
+        // One tween per Skip press, so its closures are no concern; a second press restarts it.
+        if (_collapse != null && _collapse.IsValid()) _collapse.Kill();
+        var pt = _collapse = _layer.NewTween();
         pt.TweenInterval(gather);
         pt.TweenCallback(Callable.From(() => { _pileTarget = 0f; }));
         pt.Parallel().TweenMethod(Callable.From<float>(x => { _pileShift = x; ApplyPile(); }), 0f, off.X, leave)
@@ -302,9 +320,12 @@ public partial class StackView : Control
     /// <summary>Forgets every card and hides the pile at once. The layer returns the copies itself.</summary>
     public void Clear()
     {
-        foreach (var t in _motion.Values)
-            if (t.IsValid()) t.Kill();
-        _motion.Clear();
+        if (_collapse != null && _collapse.IsValid()) _collapse.Kill();
+        _collapse = null;
+        Array.Clear(_moves);
+        _moveCount = 0;
+        Array.Clear(_landGlows);
+        _landGlowCount = 0;
         _fan.Clear();
         _pending = 0;
         _shown = 0;
@@ -329,12 +350,14 @@ public partial class StackView : Control
     {
         var v = _fan[0];
         _fan.RemoveAt(0);
-        var tw = Track(v);
         var dur = AnimTiming.Drain * Speed;
-        tw.SetParallel();
-        tw.TweenProperty(v, "position", TopLeftFor(PileCenter), dur);
-        tw.TweenProperty(v, "modulate:a", 0f, dur);
-        tw.Chain().TweenCallback(Callable.From(() => Release(v)));
+        ref var m = ref Track(v);
+        m.A = new Seg
+        {
+            Dur = (float)dur, Pos = PosMode.Line, PosTo = TopLeftFor(PileCenter),
+            Mod = ModMode.Alpha, ModTo = new Color(1, 1, 1, 0), ModFrac = 1f,
+            End = EndAction.Release,
+        };
         SetOverflow(_pending + 1);
         Settle(dur);
     }
@@ -347,31 +370,164 @@ public partial class StackView : Control
         {
             var v = _fan[i];
             v.ZIndex = FanZ + i;
-            var tw = Track(v);
-            tw.SetParallel();
-            tw.TweenProperty(v, "position", TopLeftFor(SlotCenter(i)), dur).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-            tw.TweenProperty(v, "scale", Vector2.One * scale, dur);
-            tw.TweenProperty(v, "modulate", Colors.White, dur);
+            ref var m = ref Track(v);
+            m.A = new Seg
+            {
+                Dur = (float)dur,
+                Pos = PosMode.Line, PosTo = TopLeftFor(SlotCenter(i)), PosEase = EaseKind.CubicOut,
+                Scale = true, ScaleTo = scale,
+                Mod = ModMode.Color, ModTo = Colors.White, ModFrac = 1f,
+            };
         }
     }
 
-    /// <summary>Starts a tween that owns this node's motion, killing whatever moved it before.</summary>
-    private Tween Track(CanvasItem n)
+    // ------------------------------------------------------------------ card motion
+    //
+    // Every fanned, leaving or collapsing copy moves by one record in a fixed array advanced in
+    // _Process: one or two segments, each easing position, scale and modulate from wherever the
+    // copy is when the segment starts. A trigger costs no tween, tweener, closure or property path.
+
+    private enum PosMode : byte { None, Line, Bezier, X }
+    private enum ModMode : byte { None, Color, Alpha }
+    private enum EaseKind : byte { Linear, SineInOut, CubicOut, CubicIn }
+    private enum EndAction : byte { None, LandGlow, Release }
+
+    private struct Seg
     {
-        if (_motion.TryGetValue(n, out var old) && old.IsValid()) old.Kill();
-        var tw = _layer.NewTween();
-        _motion[n] = tw;
-        return tw;
+        public float Delay, Dur;
+        public PosMode Pos;
+        public Vector2 PosTo, Ctrl;
+        public EaseKind PosEase, ScaleEase;
+        public bool Scale;
+        public float ScaleTo;
+        public ModMode Mod;
+        public Color ModTo;
+        public float ModFrac;
+        public EndAction End;
+        // Captured from the copy when the segment starts.
+        public bool Started;
+        public Vector2 PosFrom;
+        public float ScaleFrom;
+        public Color ModFrom;
+    }
+
+    private struct Move
+    {
+        public CardView View;
+        public Seg A, B;
+        public bool HasB, OnB;
+        public float T;
+        public Vector2 GlowAt;
+        public float GlowScale;
+    }
+
+    private readonly Move[] _moves = new Move[AnimationLayer.CardPoolSize];
+    private int _moveCount;
+
+    /// <summary>Copies with a motion running, for the autotest.</summary>
+    public int Moving => _moveCount;
+
+    /// <summary>
+    /// True while anything on the stack still shows: a moving copy, the pile or its count. Collapse
+    /// empties the fan and the count at once, so this is how the autotest sees it running.
+    /// </summary>
+    public bool Showing => _moveCount > 0 || _fan.Count > 0 || _pileAlpha > 0f || _shown > 0;
+
+    /// <summary>The motion record that owns this copy, replacing whatever moved it before.</summary>
+    private ref Move Track(CardView v)
+    {
+        var i = 0;
+        while (i < _moveCount && _moves[i].View != v) i++;
+        // Every copy comes from the stack's pool, so the array never needs more than the pool.
+        if (i == _moveCount) _moveCount++;
+        _moves[i] = new Move { View = v };
+        SetProcess(true);
+        return ref _moves[i];
     }
 
     private void Release(CardView v)
     {
-        _motion.Remove(v);
+        for (var i = 0; i < _moveCount; i++)
+        {
+            if (_moves[i].View != v) continue;
+            _moves[i] = _moves[--_moveCount];
+            _moves[_moveCount] = default;
+            break;
+        }
         _layer.Cards.Give(v);
     }
 
+    private static float Eased(EaseKind e, float t) => e switch
+    {
+        EaseKind.SineInOut => Curves.SineInOut(t),
+        EaseKind.CubicOut => 1f - (1f - t) * (1f - t) * (1f - t),
+        EaseKind.CubicIn => t * t * t,
+        _ => t,
+    };
+
+    private void UpdateMoves(float dt)
+    {
+        for (var i = 0; i < _moveCount; i++)
+        {
+            ref var m = ref _moves[i];
+            var v = m.View;
+            if (!IsInstanceValid(v))
+            {
+                _moves[i] = _moves[--_moveCount];
+                _moves[_moveCount] = default;
+                i--;
+                continue;
+            }
+            m.T += dt;
+            ref var s = ref m.OnB ? ref m.B : ref m.A;
+            if (m.T < s.Delay) continue;
+            if (!s.Started)
+            {
+                s.Started = true;
+                s.PosFrom = v.Position;
+                s.ScaleFrom = v.Scale.X;
+                s.ModFrom = v.Modulate;
+            }
+            var u = s.Dur <= 0 ? 1f : Math.Min(1f, (m.T - s.Delay) / s.Dur);
+            switch (s.Pos)
+            {
+                case PosMode.Line: v.Position = s.PosFrom.Lerp(s.PosTo, Eased(s.PosEase, u)); break;
+                case PosMode.Bezier: v.Position = Curves.Bezier(s.PosFrom, s.Ctrl, s.PosTo, Eased(s.PosEase, u)); break;
+                case PosMode.X: v.Position = new Vector2(Mathf.Lerp(s.PosFrom.X, s.PosTo.X, Eased(s.PosEase, u)), v.Position.Y); break;
+            }
+            if (s.Scale) v.Scale = Vector2.One * Mathf.Lerp(s.ScaleFrom, s.ScaleTo, Eased(s.ScaleEase, u));
+            if (s.Mod != ModMode.None)
+            {
+                var k = s.ModFrac <= 0 ? 1f : Math.Min(1f, u / s.ModFrac);
+                if (s.Mod == ModMode.Color) v.Modulate = s.ModFrom.Lerp(s.ModTo, k);
+                else { var c = v.Modulate; c.A = Mathf.Lerp(s.ModFrom.A, s.ModTo.A, k); v.Modulate = c; }
+            }
+            if (u < 1f) continue;
+            var end = s.End;
+            if (end == EndAction.LandGlow) LandGlow(m.GlowAt, m.GlowScale);
+            if (end == EndAction.Release) { Release(v); i--; continue; }
+            if (m.HasB && !m.OnB) { m.OnB = true; m.T = 0; continue; }
+            _moves[i] = _moves[--_moveCount];
+            _moves[_moveCount] = default;
+            i--;
+        }
+    }
+
+    // Landing glows fade per frame from a fixed array, like the rest of the stack's effects.
+    private struct LandGlowState
+    {
+        public Glow Glow;
+        public float T, Dur;
+    }
+
+    private const float LandGlowAlpha = 0.9f;
+    private static readonly Color LandGlowTint = new(1f, 0.85f, 0.4f, LandGlowAlpha);
+    private readonly LandGlowState[] _landGlows = new LandGlowState[MaxVisible * 2];
+    private int _landGlowCount;
+
     private void LandGlow(Vector2 at, float scale)
     {
+        if (_landGlowCount == _landGlows.Length) return;
         var g = _layer.Effects.TakeGlow();
         if (g == null) return;
         var size = CardView.CardSize * scale * 1.35f;
@@ -380,10 +536,27 @@ public partial class StackView : Control
         g.Position = at - size / 2;
         g.ZIndex = FanZ - 1;
         g.ZAsRelative = false;
-        g.Modulate = new Color(1f, 0.85f, 0.4f, 0.9f);
-        var tw = _layer.NewTween();
-        tw.TweenProperty(g, "modulate:a", 0f, AnimTiming.Land * Speed * 2.5);
-        tw.TweenCallback(Callable.From(() => _layer.Effects.Give(g)));
+        g.Modulate = LandGlowTint;
+        _landGlows[_landGlowCount++] = new LandGlowState { Glow = g, Dur = (float)(AnimTiming.Land * Speed * 2.5) };
+        SetProcess(true);
+    }
+
+    private void UpdateLandGlows(float dt)
+    {
+        for (var i = 0; i < _landGlowCount; i++)
+        {
+            ref var g = ref _landGlows[i];
+            g.T += dt;
+            var k = Math.Min(1f, g.T / Math.Max(0.001f, g.Dur));
+            var c = LandGlowTint;
+            c.A = LandGlowAlpha * (1 - k);
+            g.Glow.Modulate = c;
+            if (k < 1f) continue;
+            _layer.Effects.Give(g.Glow);
+            _landGlows[i] = _landGlows[--_landGlowCount];
+            _landGlows[_landGlowCount] = default;
+            i--;
+        }
     }
 
     // ------------------------------------------------------------------ per-frame effects
@@ -717,6 +890,13 @@ public partial class StackView : Control
 
     public override void _Process(double delta)
     {
+        var t0 = StonerBone.Game.Playback.FrameProbe.Now();
+        Tick(delta);
+        StonerBone.Game.Playback.FrameProbe.Stack += StonerBone.Game.Playback.FrameProbe.Since(t0);
+    }
+
+    private void Tick(double delta)
+    {
         var target = (double)_pending;
         if (_shown < target) _shown = Math.Min(target, _shown + _countRate * delta);
         else if (_shown > target) _shown = Math.Max(target, _shown - _countRate * delta);
@@ -727,13 +907,25 @@ public partial class StackView : Control
         if (_flareCount > 0) UpdateFlares(dt);
         if (_trailCount > 0) UpdateTrails(dt);
         if (_burstCount > 0) UpdateBursts(dt);
+        if (_moveCount > 0) UpdateMoves(dt);
+        if (_landGlowCount > 0) UpdateLandGlows(dt);
         UpdateFace(dt);
-        var busy = _flareCount > 0 || _trailCount > 0 || _burstCount > 0 || _face != null || (_nextFace != null && _pileAlpha > 0f);
+        var busy = _flareCount > 0 || _trailCount > 0 || _burstCount > 0 || _moveCount > 0 || _landGlowCount > 0
+            || _face != null || (_nextFace != null && _pileAlpha > 0f);
         if (_shown == target && _pileAlpha == _pileTarget && !busy) SetProcess(false);
     }
 
     private long _lastText = -1;
     private Vector2 _badge;
+    private int _badgeFont = 34, _badgeLen;
+    private static readonly StringName FontSize = "font_size";
+
+    private void SetBadgeFont(int size)
+    {
+        if (size == _badgeFont) return;
+        _badgeFont = size;
+        _count.AddThemeFontSizeOverride(FontSize, size);
+    }
 
     private void ApplyPile()
     {
@@ -765,16 +957,18 @@ public partial class StackView : Control
             if (shown != _lastText)
             {
                 // Size only when the text changes; the count spins every frame but its digits do not.
-                _count.Text = shown.ToString("N0");
+                var text = shown.ToString("N0");
+                _count.Text = text;
                 _lastText = shown;
-                var font = 34;
-                _count.AddThemeFontSizeOverride("font_size", font);
+                // The font only shrinks as the count grows; it starts over at full size when the
+                // text gets shorter (a new cascade), so a spinning count sets no override per frame.
+                if (text.Length < _badgeLen) SetBadgeFont(34);
+                _badgeLen = text.Length;
                 _count.ResetSize();
                 _badge = _count.GetCombinedMinimumSize();
-                while (_badge.X > r.Size.X - 8 && font > 14)
+                while (_badge.X > r.Size.X - 8 && _badgeFont > 14)
                 {
-                    font -= 4;
-                    _count.AddThemeFontSizeOverride("font_size", font);
+                    SetBadgeFont(_badgeFont - 4);
                     _count.ResetSize();
                     _badge = _count.GetCombinedMinimumSize();
                 }

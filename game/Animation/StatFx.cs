@@ -134,14 +134,17 @@ public sealed class StatFx
             if (!_slots[i].Active) continue;
             ref var sl = ref _slots[i];
             if (sl.Ctl == null || !GodotObject.IsInstanceValid(sl.Ctl)) { End(ref sl, false); continue; }
+            // Per-slot step: a slot whose delay runs out this frame only ages by the remainder,
+            // which must not shorten the step of the slots after it.
+            var step = delta;
             if (sl.Delay > 0)
             {
                 sl.Delay -= delta;
                 if (sl.Delay > 0) continue;
-                delta = -sl.Delay;
+                step = -sl.Delay;
                 sl.Delay = 0;
             }
-            sl.Age += delta;
+            sl.Age += step;
             var t = (float)(sl.Age / sl.Dur);
             if (t >= 1f) { End(ref sl, true); continue; }
 

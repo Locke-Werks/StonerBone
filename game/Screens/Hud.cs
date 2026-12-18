@@ -100,6 +100,7 @@ public partial class Hud : PanelContainer
         _life.Text = "Life " + Stat(s.Life, s.LifeInfiniteTurn);
         _damage.Text = "Damage " + Stat(s.Damage, s.DamageInfiniteTurn);
         _chain.Text = $"Chain {chain:N0}";
+        _liveChain = -1; // the labels no longer show what SetLive last wrote
         ApplyFontStep();
     }
 
@@ -110,9 +111,12 @@ public partial class Hud : PanelContainer
     private void ApplyFontStep()
     {
         if (_statsBox == null || _turn == null) return;
-        var labels = new[] { _turn, _charge, _life, _damage, _chain };
+        // Runs every frame while the counters spin, so the label array, theme names and last size
+        // are kept rather than rebuilt per call.
+        _labels ??= new[] { _turn, _charge, _life, _damage, _chain };
+        var labels = _labels;
         var avail = _statsBox.Size.X;
-        var font = _turn.GetThemeFont("font");
+        var font = _turn.GetThemeFont(FontName);
         var size = FontSteps[^1];
         foreach (var step in FontSteps)
         {
@@ -120,8 +124,16 @@ public partial class Hud : PanelContainer
             foreach (var l in labels) w += font.GetStringSize(l.Text, HorizontalAlignment.Left, -1, step).X;
             if (avail <= 0 || w <= avail) { size = step; break; }
         }
-        foreach (var l in labels) l.AddThemeFontSizeOverride("font_size", size);
+        if (size == _fontSize) return;
+        _fontSize = size;
+        foreach (var l in labels) l.AddThemeFontSizeOverride(FontSizeName, size);
     }
+
+    private static readonly StringName FontName = "font", FontSizeName = "font_size";
+    private Label[]? _labels;
+    private int _fontSize = -1;
+    private string _liveLife = "", _liveDamage = "";
+    private long _liveChain = -1;
 
     public Label LifeLabel => _life;
     public Label DamageLabel => _damage;
@@ -130,6 +142,12 @@ public partial class Hud : PanelContainer
     /// <summary>Counter text during playback. Refresh at the end puts the final values back.</summary>
     public void SetLive(string life, string damage, long chain)
     {
+        // Called every frame of a cascade; most frames change nothing, and the measure behind
+        // ApplyFontStep is only needed when some text did.
+        if (chain == _liveChain && life == _liveLife && damage == _liveDamage) return;
+        _liveLife = life;
+        _liveDamage = damage;
+        _liveChain = chain;
         _life.Text = "Life " + life;
         _damage.Text = "Damage " + damage;
         _chain.Text = $"Chain {chain:N0}";

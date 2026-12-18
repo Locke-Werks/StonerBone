@@ -93,12 +93,16 @@ public partial class CardView : Control
 
         _name.Text = def.Name;
         _cost.Text = def.Type == CardType.Well ? "+" + def.WellCharge : def.Cost.ToString();
-        _cost.AddThemeColorOverride("font_color", def.Type == CardType.Well ? p.C : new Color("f4f5fa"));
+        _cost.AddThemeColorOverride(FontColor, def.Type == CardType.Well ? p.C : CostWhite);
         _type.Text = def.Limited ? $"{def.Type} - Limited" : def.Type.ToString();
-        _type.AddThemeColorOverride("font_color", p.C);
+        _type.AddThemeColorOverride(FontColor, p.C);
         _rules.Text = def.RulesText;
-        _rules.AddThemeFontSizeOverride("font_size", RulesSize(def.RulesText.Length));
+        _rules.AddThemeFontSizeOverride(FontSize, RulesSize(def.RulesText.Length));
     }
+
+    // Cached so a rebind does not convert a string to a new StringName per override.
+    private static readonly StringName FontColor = "font_color", FontSize = "font_size";
+    private static readonly Color CostWhite = new("f4f5fa");
 
     /// <summary>
     /// Largest rules font (22 down to 14) whose estimated wrapped lines fit the 292x144 body, so long

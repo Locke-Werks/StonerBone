@@ -67,6 +67,9 @@ public partial class HandView : Control
     /// <summary>Cards still fully transparent and waiting for a reveal, for the autotest.</summary>
     public int HiddenCards => _pending.Count;
 
+    /// <summary>Cards waiting for a reveal, the name the cascade autotest checks.</summary>
+    public int PendingCount => _pending.Count;
+
     /// <summary>Progress (0 to 1) of the first drawn card still flying in, or -1; for the autotest.</summary>
     public float DrawFlightProgress
     {
@@ -117,6 +120,13 @@ public partial class HandView : Control
                 card.Index = i;
                 card.ResetInput();
                 card.SetLifted(false);
+                // A concealed card the rebuild kept was not the one played: bring it back.
+                if (!card.Waiting && card.Alpha < 0.99f && !card.Fading)
+                {
+                    card.MouseFilter = MouseFilterEnum.Stop;
+                    card.StartFade(1, FadeTime * TimeScale);
+                    Track(card);
+                }
                 MoveChild(card, -1); // tree order decides which overlapped card gets the mouse
             }
             else
@@ -190,6 +200,7 @@ public partial class HandView : Control
         BuildFaces();
         MaxFacesMs = Math.Max(MaxFacesMs, System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds);
         if (_moving.Count > 0) UpdateMotion((float)delta);
+        StonerBone.Game.Playback.FrameProbe.Hand += StonerBone.Game.Playback.FrameProbe.Since(t0);
     }
 
     public static string Reason(PlayCheck check, CardDef card, int charge) => check switch
@@ -269,10 +280,10 @@ public partial class HandView : Control
 
     /// <summary>
     /// Flies the next card waiting for a reveal, in draw order, from a global point to its slot along a
-    /// curve. The cue's card id is the card that caused the draw, so it does not pick the card. False
-    /// when none is waiting.
+    /// curve. A draw cue names the card that caused the draw, not the card drawn, so it takes no id.
+    /// False when none is waiting.
     /// </summary>
-    public bool RevealNext(string cardId, Vector2 from)
+    public bool RevealNext(Vector2 from)
     {
         if (_pending.Count == 0) return false;
         var c = _pending[0];
@@ -344,7 +355,10 @@ public partial class HandView : Control
             _removed = null;
             return true;
         }
-        for (var i = _cards.Count - 1; i >= 0; i--)
+        // Only while the rebuild is still pending does the old hand hold the card about to leave.
+        // After it, a card of this def still in hand is staying (the play came from an effect), and
+        // concealing it would leave it invisible until some later rebuild.
+        for (var i = _hideNext ? _cards.Count - 1 : -1; i >= 0; i--)
         {
             var c = _cards[i];
             if (c.Def.Id != cardId || c.Waiting || c.Alpha < 0.99f || c == _played) continue;

@@ -90,15 +90,19 @@ public static class CardArt
         return Color.FromHsv(hue, c.S, c.V);
     }
 
+    // A string argument converts to a new StringName on every call; pooled copies rebind often.
+    private static readonly StringName KindP = "kind", SeedP = "seed", FoldsP = "folds", SpeedP = "speed",
+        DensityP = "density", ColorAP = "color_a", ColorBP = "color_b", ColorCP = "color_c";
+
     public static void Apply(ShaderMaterial m, Params p)
     {
-        m.SetShaderParameter("kind", p.Kind);
-        m.SetShaderParameter("seed", p.Seed);
-        m.SetShaderParameter("folds", p.Folds);
-        m.SetShaderParameter("speed", p.Speed);
-        m.SetShaderParameter("density", p.Density);
-        m.SetShaderParameter("color_a", p.A);
-        m.SetShaderParameter("color_b", p.B);
-        m.SetShaderParameter("color_c", p.C);
+        m.SetShaderParameter(KindP, p.Kind);
+        m.SetShaderParameter(SeedP, p.Seed);
+        m.SetShaderParameter(FoldsP, p.Folds);
+        m.SetShaderParameter(SpeedP, p.Speed);
+        m.SetShaderParameter(DensityP, p.Density);
+        m.SetShaderParameter(ColorAP, p.A);
+        m.SetShaderParameter(ColorBP, p.B);
+        m.SetShaderParameter(ColorCP, p.C);
     }
 }
