@@ -24,6 +24,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
     private CardCopyPool _cards = null!;
     private EffectPool _fx = null!;
     private readonly List<Tween> _tweens = new();
+    private int _pruneAt = 32;
     private PlaybackSpeed _speed = PlaybackSpeed.Normal;
     private StackView _stack = null!;
     private long _triggers;
@@ -114,8 +115,13 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
     /// <summary>Creates a tween the layer will kill on Reset. Finished ones are dropped as new ones start.</summary>
     public Tween NewTween()
     {
-        if (_tweens.Count >= 32)
+        // Prune only when the list doubles past the last pruned size, so the scan is amortised over
+        // many creations instead of running on every one once 32 tweens are alive.
+        if (_tweens.Count >= _pruneAt)
+        {
             _tweens.RemoveAll(t => !t.IsValid() || !t.IsRunning());
+            _pruneAt = Math.Max(32, _tweens.Count * 2);
+        }
         var tw = CreateTween();
         _tweens.Add(tw);
         return tw;
@@ -189,6 +195,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         foreach (var t in _tweens)
             if (t.IsValid()) t.Kill();
         _tweens.Clear();
+        _pruneAt = 32;
         _stack?.Clear();
         _cards?.GiveAll();
         _fx?.GiveAll();

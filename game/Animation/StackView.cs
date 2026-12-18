@@ -103,6 +103,7 @@ public partial class StackView : Control
     }
 
     /// <summary>Cards currently fanned.</summary>
+    // Shadows CanvasItem.Visible because the brief names it; the int type makes a bool use a compile error.
     public new int Visible => _fan.Count;
 
     /// <summary>Triggers folded into the pile, the number the pile's count is heading for.</summary>
@@ -236,15 +237,17 @@ public partial class StackView : Control
     {
         var n = _fan.Count;
         var per = n > 0 ? seconds / n : seconds;
+        // Stagger plus slide must fit inside the requested total.
+        var slide = Math.Max(0.05, seconds - (n - 1) * per * 0.5);
         for (var i = n - 1; i >= 0; i--)
         {
             var v = _fan[i];
             var delay = (n - 1 - i) * per * 0.5;
             var tw = Track(v);
             tw.SetParallel();
-            tw.TweenProperty(v, "position:x", SlotCenter(i).X - CardView.CardSize.X / 2 + CardPx.X * 1.4f, per * 1.2).SetDelay(delay)
+            tw.TweenProperty(v, "position:x", SlotCenter(i).X - CardView.CardSize.X / 2 + CardPx.X * 1.4f, slide).SetDelay(delay)
                 .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
-            tw.TweenProperty(v, "modulate", new Color(1, 1, 1, 0), per * 1.2).SetDelay(delay);
+            tw.TweenProperty(v, "modulate", new Color(1, 1, 1, 0), slide).SetDelay(delay);
             tw.Chain().TweenCallback(Callable.From(() => Release(v)));
         }
         _fan.Clear();
@@ -462,6 +465,7 @@ public partial class StackView : Control
     }
 
     private long _lastText = -1;
+    private Vector2 _badge;
 
     private void ApplyPile()
     {
@@ -489,12 +493,31 @@ public partial class StackView : Control
         _count.Visible = _pileAlpha > 0 && shown > 0;
         if (_count.Visible)
         {
-            if (shown != _lastText) { _count.Text = shown.ToString("N0"); _lastText = shown; }
-            // A badge hanging off the pile's top right corner, clear of the fanned card titles.
-            _count.ResetSize();
-            var sz = _count.GetCombinedMinimumSize();
-            _count.Size = sz;
-            _count.Position = new Vector2(center.X + c.X / 2 + PlateStep * plates - sz.X * 0.75f, center.Y - c.Y / 2 - PlateStep * plates - sz.Y * 0.35f);
+            var r = _layer.StackRect;
+            if (shown != _lastText)
+            {
+                // Size only when the text changes; the count spins every frame but its digits do not.
+                _count.Text = shown.ToString("N0");
+                _lastText = shown;
+                var font = 34;
+                _count.AddThemeFontSizeOverride("font_size", font);
+                _count.ResetSize();
+                _badge = _count.GetCombinedMinimumSize();
+                while (_badge.X > r.Size.X - 8 && font > 14)
+                {
+                    font -= 4;
+                    _count.AddThemeFontSizeOverride("font_size", font);
+                    _count.ResetSize();
+                    _badge = _count.GetCombinedMinimumSize();
+                }
+                _count.Size = _badge;
+            }
+            // Hangs off the pile's top right corner, clamped inside StackRect so long counts stay whole.
+            var x = center.X + c.X / 2 + PlateStep * plates - _badge.X * 0.75f;
+            var y = center.Y - c.Y / 2 - PlateStep * plates - _badge.Y * 0.35f;
+            x = Mathf.Clamp(x, r.Position.X + 4, r.End.X - 4 - _badge.X);
+            y = Mathf.Max(y, r.Position.Y);
+            _count.Position = new Vector2(x, y);
             _count.Modulate = new Color(1, 1, 1, _pileAlpha);
         }
     }
