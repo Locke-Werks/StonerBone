@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using StonerBone.Core;
 using StonerBone.Core.Cards;
 using StonerBone.Core.Playback;
 using StonerBone.Game.Playback;
@@ -28,6 +29,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
     private PlaybackSpeed _speed = PlaybackSpeed.Normal;
     private StackView _stack = null!;
     private long _triggers;
+    private StatFx _statFx = null!;
 
     public AnimationLayer()
     {
@@ -37,6 +39,11 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
     public CardCopyPool Cards => _cards;
     public StackView Stack => _stack;
     public EffectPool Effects => _fx;
+    public StatFx Stats => _statFx;
+
+    /// <summary>Resolve cues received, and how many of them carried damage; the autotest keys shots off these.</summary>
+    public long ResolvesSeen { get; private set; }
+    public long DamageResolvesSeen { get; private set; }
 
     /// <summary>Pooled nodes currently out, for the autotest.</summary>
     public int PooledInUse => (_cards?.InUse ?? 0) + (_fx?.InUse ?? 0);
@@ -59,6 +66,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         _fx = new EffectPool(this);
         _stack = new StackView(this);
         AddChild(_stack);
+        _statFx = new StatFx(this);
     }
 
     // ------------------------------------------------------------------ geometry
@@ -176,7 +184,22 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         else if ((bits & (int)StepTarget.Life) != 0) { to = StatPoint(StepTarget.Life); beam = new Color(0.45f, 1f, 0.55f); }
         else { to = SourcePoint(c.CardId); beam = new Color(1f, 0.85f, 0.5f); }
         _stack.ResolveTop(to, beam);
+        ResolvesSeen++;
+        if (c.Damage > Num.Zero) DamageResolvesSeen++;
+
+        // The reaction lands with the beam, so it waits one resolve flight.
+        var delay = AnimTiming.Resolve * AnimTiming.Scale(_speed);
+        if (c.Damage > Num.Zero)
+            _statFx.Damage(_hud.DamageLabel, StatPoint(StepTarget.Damage), Log10(c.Damage), delay);
+        if (c.Life > Num.Zero)
+            _statFx.Heal(_hud.LifeLabel, StatPoint(StepTarget.Life), delay);
+        else if (c.Life < Num.Zero)
+            _statFx.Damage(_hud.LifeLabel, StatPoint(StepTarget.Life), Log10(Num.Zero - c.Life), delay);
     }
+
+    private static double Log10(Num n) => n.Value.Sign > 0 ? System.Numerics.BigInteger.Log10(n.Value) : 0;
+
+    public override void _Process(double delta) => _statFx?.Update(delta);
     private void OnDraw(DrawCue c) { }
     private void OnPlay(PlayCue c) { }
     private void OnToken(TokenCue c) { }
@@ -197,6 +220,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         _tweens.Clear();
         _pruneAt = 32;
         _stack?.Clear();
+        _statFx?.Clear();
         _cards?.GiveAll();
         _fx?.GiveAll();
     }

@@ -625,7 +625,9 @@ public partial class Play : Control
         double maxBusy = 0, maxAll = 0, sumBusy = 0;
         long busyFrames = 0;
         string maxNote = "";
-        bool midShot = false, capShot = false, hudShot = false, fanShot = false, pileShot = false;
+        bool midShot = false, capShot = false, hudShot = false, fanShot = false, pileShot = false, hitShot = false;
+        var hitSeenFrame = -1;
+        var frameNo = 0;
         var capFrames = 0;
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var skipNext = true;
@@ -643,6 +645,7 @@ public partial class Play : Control
             while (!_results.Visible)
             {
                 await Frames(1);
+                frameNo++;
                 var dt = sw.Elapsed.TotalMilliseconds;
                 sw.Restart();
                 var pause = GC.GetTotalPauseDuration().TotalMilliseconds;
@@ -668,6 +671,16 @@ public partial class Play : Control
                     Shot("task-11b-mid-cascade.png");
                     midShot = true;
                     skipNext = true;
+                }
+                if (!hitShot && _anim.DamageResolvesSeen > 0)
+                {
+                    if (hitSeenFrame < 0) hitSeenFrame = frameNo;
+                    else if (frameNo - hitSeenFrame >= 5)
+                    {
+                        Shot("anim-stat-hit.png");
+                        hitShot = true;
+                        skipNext = true;
+                    }
                 }
                 if (!fanShot && _anim.Stack.Visible >= 5)
                 {

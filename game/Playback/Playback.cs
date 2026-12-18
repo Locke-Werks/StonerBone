@@ -546,7 +546,7 @@ public partial class CascadePlayback : Control, IPlaybackSink
 
     private void TweenHud(double delta)
     {
-        var q = (int)(1024 * Math.Min(1.0, delta * 14));
+        var q = (int)(1024 * Math.Min(1.0, delta * 6));
         _shownLife = Approach(_shownLife, _life, q);
         _shownDamage = Approach(_shownDamage, _damage, q);
         _ticker.Scale = _ticker.Scale.Lerp(Vector2.One, (float)Math.Min(1.0, delta * 10));
