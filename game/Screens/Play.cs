@@ -208,7 +208,7 @@ public partial class Play : Control
 
         var cascade = new CascadePlayback();
         AddChild(cascade);
-        cascade.Attach(_hud, _board, NameOf, RefreshStatic, this);
+        cascade.Attach(_hud, _board, NameOf, RefreshStatic, this, b => _board.HidePending = b);
         _sink = cascade;
 
         _anim = new StonerBone.Game.Animation.AnimationLayer();
@@ -627,6 +627,7 @@ public partial class Play : Control
         string maxNote = "";
         bool midShot = false, capShot = false, hudShot = false, fanShot = false, pileShot = false, hitShot = false;
         var hitSeenFrame = -1;
+        var enterShot = false;
         var frameNo = 0;
         var capFrames = 0;
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -682,6 +683,15 @@ public partial class Play : Control
                         skipNext = true;
                     }
                 }
+                if (!enterShot && _anim.FlightProgress >= 0.25f)
+                {
+                    {
+                        GD.Print($"[cascade] board enter shot: flights {_anim.FlightsInAir} at {_anim.FlightProgress:F2}, plays {_anim.PlaysSeen}, hidden tiles {_board.HiddenTiles}, pending {_board.PendingReveal.Count}, playing {cascade.IsPlaying}, speed {_anim.Speed}");
+                        Shot("anim-board-enter.png");
+                        enterShot = true;
+                        skipNext = true;
+                    }
+                }
                 if (!fanShot && _anim.Stack.Visible >= 5)
                 {
                     Shot("anim-stack-fan.png");
@@ -714,7 +724,7 @@ public partial class Play : Control
             }
             GD.Print($"[cascade] attempt {attempt} over: damage {Hud.Stat(_run!.State.Damage, _run.State.DamageInfiniteTurn)}, life {Hud.Stat(_run.State.Life, _run.State.LifeInfiniteTurn)}");
         }
-        GD.Print($"[cascade] infinite reached: {capShot}, mid shot: {midShot}");
+        GD.Print($"[cascade] infinite reached: {capShot}, mid shot: {midShot}, board enter shot: {enterShot}, plays seen {_anim.PlaysSeen}");
         GD.Print($"[cascade] main-thread work: max playback tick {maxTick:F1} ms, max Play call (board layout) {maxPlayCall:F1} ms, max hand layout {_maxHandMs:F1} ms, GC mode {System.Runtime.GCSettings.LatencyMode}, concurrent {System.Runtime.GCSettings.IsServerGC}/{AppContext.GetData("System.GC.Concurrent")}, max GC pause in a frame {maxGc:F0} ms");
         GD.Print($"[cascade] max frame while busy {maxBusy:F1} ms ({maxNote}); max frame overall {maxAll:F1} ms; mean busy {(busyFrames > 0 ? sumBusy / busyFrames : 0):F1} ms over {busyFrames} frames");
 

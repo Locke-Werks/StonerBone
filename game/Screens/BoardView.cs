@@ -81,9 +81,13 @@ public partial class BoardView : PanelContainer
         foreach (var (id, tile) in _tiles.ToList())
         {
             if (keep.Contains(id) && IsInstanceValid(tile)) continue;
-            if (IsInstanceValid(tile)) tile.QueueFree();
             _tiles.Remove(id);
+            _pending.Remove(id);
+            if (!IsInstanceValid(tile)) continue;
+            BeginLeave(tile);
+            TileLeft?.Invoke(id);
         }
+        Control? prev = null;
         for (var i = 0; i < groups.Count; i++)
         {
             var g = groups[i];
@@ -92,13 +96,193 @@ public partial class BoardView : PanelContainer
                 tile = MakeTile(g.Def);
                 _tiles[g.Def.Id] = tile;
                 _flow.AddChild(tile);
+                BeginEnter(tile, g.Def.Id);
             }
-            _flow.MoveChild(tile, i);
+            // Leaving tiles keep their slot while they shrink, so live tiles are placed after the
+            // previous live tile, past any leaving ones, instead of at a fixed index.
+            var pos = prev == null ? 0 : prev.GetIndex() + 1;
+            while (pos < _flow.GetChildCount() && _flow.GetChild(pos) is Control c && _leaving.Contains(c)) pos++;
+            if (tile.GetIndex() != pos) _flow.MoveChild(tile, Math.Min(pos, _flow.GetChildCount() - 1));
+            prev = tile;
             SetBadge(tile, g.Count, g.Bonus);
         }
     }
 
     private readonly Dictionary<string, Control> _tiles = new();
+
+    // ------------------------------------------------------------------ motion
+
+    public const float TileScaleValue = TileScale;
+    public static Vector2 TileExtent => TileSize;
+
+    /// <summary>Seconds a tile takes to open or close its slot in the flow.</summary>
+    public const float SlotTime = 0.25f;
+    private const float FadeTime = 0.14f;
+
+    /// <summary>Raised per card id whose tile leaves the board during Refresh.</summary>
+    public event Action<string>? TileLeft;
+
+    /// <summary>Set by playback around its Refresh: new tiles then wait hidden for a Reveal.</summary>
+    public bool HidePending { get; set; }
+
+    private readonly HashSet<string> _pending = new();
+    public IReadOnlyCollection<string> PendingReveal => _pending;
+
+    private readonly HashSet<Control> _leaving = new();
+    private readonly Dictionary<Control, TileFx> _fx = new();
+    private readonly List<Control> _done = new();
+
+    /// <summary>Per-tile motion state, advanced in _Process. Times run from 0 up to their duration.</summary>
+    private sealed class TileFx
+    {
+        public CardView View = null!;
+        public float Slot = -1, Fade = -1, Grow = -1;
+        public bool Leave, Hidden;
+        public Vector2 Pivot;
+    }
+
+    /// <summary>Tiles waiting for a reveal: count of those still fully transparent, for the autotest.</summary>
+    public int HiddenTiles
+    {
+        get
+        {
+            var n = 0;
+            foreach (var t in _tiles.Values)
+                if (IsInstanceValid(t) && t.Modulate.A < 0.01f) n++;
+            return n;
+        }
+    }
+
+    /// <summary>True when the tile is on the board, revealed and not animating.</summary>
+    public bool IsSettled(string cardId) =>
+        !_pending.Contains(cardId) && _tiles.TryGetValue(cardId, out var t) && !_fx.ContainsKey(t);
+
+    private TileFx FxFor(Control tile)
+    {
+        if (!_fx.TryGetValue(tile, out var fx))
+        {
+            fx = new TileFx { View = tile.GetChild<CardView>(0) };
+            _fx[tile] = fx;
+        }
+        SetProcess(true);
+        return fx;
+    }
+
+    private void BeginEnter(Control tile, string id)
+    {
+        var fx = FxFor(tile);
+        fx.Slot = 0;
+        tile.CustomMinimumSize = new Vector2(0, TileSize.Y);
+        tile.Modulate = new Color(1, 1, 1, 0);
+        if (HidePending)
+        {
+            fx.Hidden = true;
+            _pending.Add(id);
+        }
+        else fx.Fade = 0;
+    }
+
+    private void BeginLeave(Control tile)
+    {
+        var fx = FxFor(tile);
+        fx.Leave = true;
+        fx.Hidden = false;
+        fx.Fade = fx.Grow = -1;
+        // Starting from where an unfinished entry left it, so a quick enter-then-leave never jumps.
+        fx.Slot = SlotTime * (1 - tile.CustomMinimumSize.X / TileSize.X);
+        fx.Pivot = TileSize / 2;
+        _leaving.Add(tile);
+        tile.TooltipText = "";
+    }
+
+    /// <summary>
+    /// Shows a tile waiting for its reveal. With grow it scales up from a fifth of its size about
+    /// the given global point (clamped into the tile), otherwise it fades in.
+    /// </summary>
+    public void Reveal(string cardId, bool grow, Vector2? pivotGlobal = null)
+    {
+        if (!_pending.Remove(cardId) || !_tiles.TryGetValue(cardId, out var tile) || !IsInstanceValid(tile)) return;
+        var fx = FxFor(tile);
+        fx.Hidden = false;
+        fx.Fade = 0;
+        if (!grow) return;
+        fx.Grow = 0;
+        var local = pivotGlobal.HasValue ? pivotGlobal.Value - tile.GetGlobalRect().Position : TileSize / 2;
+        local = new Vector2(Mathf.Clamp(local.X, 0, TileSize.X), Mathf.Clamp(local.Y, 0, TileSize.Y));
+        fx.Pivot = local;
+        SetViewScale(fx, 0.2f);
+    }
+
+    /// <summary>Fades in every tile still waiting. Playback end and reset both call this.</summary>
+    public void RevealAll()
+    {
+        HidePending = false;
+        if (_pending.Count == 0) return;
+        foreach (var id in _pending)
+        {
+            if (!_tiles.TryGetValue(id, out var tile) || !IsInstanceValid(tile)) continue;
+            var fx = FxFor(tile);
+            fx.Hidden = false;
+            if (fx.Fade < 0) fx.Fade = 0;
+        }
+        _pending.Clear();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_fx.Count == 0) { SetProcess(false); return; }
+        var dt = (float)delta;
+        foreach (var (tile, fx) in _fx)
+        {
+            if (!IsInstanceValid(tile)) { _done.Add(tile); continue; }
+            var busy = fx.Hidden;
+            if (fx.Slot >= 0)
+            {
+                fx.Slot = Math.Min(SlotTime, fx.Slot + dt);
+                var k = Ease(fx.Slot / SlotTime);
+                var w = fx.Leave ? 1 - k : k;
+                tile.CustomMinimumSize = new Vector2(TileSize.X * w, TileSize.Y);
+                if (fx.Leave)
+                {
+                    tile.Modulate = new Color(1, 1, 1, 1 - k);
+                    SetViewScale(fx, 1 - 0.5f * k);
+                }
+                if (fx.Slot < SlotTime) busy = true;
+                else fx.Slot = -1;
+            }
+            if (fx.Fade >= 0)
+            {
+                fx.Fade = Math.Min(FadeTime, fx.Fade + dt);
+                tile.Modulate = new Color(1, 1, 1, fx.Fade / FadeTime);
+                if (fx.Fade < FadeTime) busy = true;
+                else fx.Fade = -1;
+            }
+            if (fx.Grow >= 0)
+            {
+                fx.Grow = Math.Min(SlotTime, fx.Grow + dt);
+                var k = Ease(fx.Grow / SlotTime);
+                SetViewScale(fx, 0.2f + 0.8f * k);
+                if (fx.Grow < SlotTime) busy = true;
+                else fx.Grow = -1;
+            }
+            if (!busy) _done.Add(tile);
+        }
+        foreach (var tile in _done)
+        {
+            _fx.Remove(tile);
+            if (_leaving.Remove(tile) && IsInstanceValid(tile)) tile.QueueFree();
+        }
+        _done.Clear();
+    }
+
+    /// <summary>Scales the tile's card by f of its resting size, keeping the pivot point fixed.</summary>
+    private static void SetViewScale(TileFx fx, float f)
+    {
+        fx.View.Scale = Vector2.One * TileScale * f;
+        fx.View.Position = fx.Pivot * (1 - f);
+    }
+
+    private static float Ease(float t) => 1 - (1 - t) * (1 - t) * (1 - t);
 
     /// <summary>The tile showing this card id, or null when it is not on the board (a Spark, say).</summary>
     public Control? TileFor(string cardId) =>

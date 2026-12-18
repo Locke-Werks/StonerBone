@@ -445,11 +445,7 @@ public partial class StackView : Control
         tw.TweenCallback(Callable.From(() => _layer.Effects.Give(s)));
     }
 
-    private static Vector2 Bezier(Vector2 a, Vector2 c, Vector2 b, float t)
-    {
-        var u = 1 - t;
-        return u * u * a + 2 * u * t * c + t * t * b;
-    }
+    private static Vector2 Bezier(Vector2 a, Vector2 c, Vector2 b, float t) => Curves.Bezier(a, c, b, t);
 
     public override void _Ready() => SetProcess(false);
 

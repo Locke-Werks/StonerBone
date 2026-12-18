@@ -4,6 +4,7 @@ using Godot;
 using StonerBone.Core;
 using StonerBone.Core.Cards;
 using StonerBone.Core.Playback;
+using StonerBone.Game.Art;
 using StonerBone.Game.Playback;
 using StonerBone.Game.Screens;
 
@@ -44,6 +45,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
     /// <summary>Resolve cues received, and how many of them carried damage; the autotest keys shots off these.</summary>
     public long ResolvesSeen { get; private set; }
     public long DamageResolvesSeen { get; private set; }
+    public long PlaysSeen { get; private set; }
 
     /// <summary>Pooled nodes currently out, for the autotest.</summary>
     public int PooledInUse => (_cards?.InUse ?? 0) + (_fx?.InUse ?? 0);
@@ -199,14 +201,163 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
 
     private static double Log10(Num n) => n.Value.Sign > 0 ? System.Numerics.BigInteger.Log10(n.Value) : 0;
 
-    public override void _Process(double delta) => _statFx?.Update(delta);
+    public override void _Process(double delta)
+    {
+        _statFx?.Update(delta);
+        if (_flightCount > 0) UpdateFlights((float)delta);
+    }
+
     private void OnDraw(DrawCue c) { }
-    private void OnPlay(PlayCue c) { }
-    private void OnToken(TokenCue c) { }
+
+    // ------------------------------------------------------------------ play flights
+
+    private struct Flight
+    {
+        public CardView View;
+        public string CardId;
+        public Vector2 From;
+        public float StartScale, PeakScale;
+        public float T, Dur, Hold;
+        public bool Landed;
+    }
+
+    private readonly Flight[] _flights = new Flight[CardPoolSize];
+    private int _flightCount;
+    public int FlightsInAir => _flightCount;
+
+    /// <summary>Progress (0 to 1) of the oldest play flight still in the air, or -1; for the autotest.</summary>
+    public float FlightProgress => _flightCount > 0 && !_flights[0].Landed ? _flights[0].T / Math.Max(0.001f, _flights[0].Dur) : -1;
+    private const float FlightStartScale = HandView.CardScale;
+
+    /// <summary>
+    /// A played card lifts out of the hand, swells a little, arcs over the board and settles onto
+    /// its tile, which fades in under the copy as the copy fades out.
+    /// </summary>
+    private void OnPlay(PlayCue c)
+    {
+        PlaysSeen++;
+        var def = _defOf(c.CardId);
+        var v = def != null && _flightCount < _flights.Length ? _cards.Take(def) : null;
+        if (v == null) { _board.Reveal(c.CardId, false); return; }
+        var from = DeckPoint + new Vector2(HandView.SmallSize.X / 2, -HandView.SmallSize.Y / 2);
+        Launch(v, c.CardId, from, FlightStartScale, FlightStartScale * 1.1f, 1.6f);
+    }
+
+    private void Launch(CardView v, string cardId, Vector2 from, float startScale, float peakScale, float durMul)
+    {
+        v.ZIndex = 50;
+        v.ZAsRelative = false;
+        v.Position = from - CardView.CardSize / 2;
+        v.Scale = Vector2.One * startScale;
+        _flights[_flightCount++] = new Flight
+        {
+            View = v,
+            CardId = cardId,
+            From = from,
+            StartScale = startScale,
+            PeakScale = peakScale,
+            Dur = (float)(AnimTiming.Flight * durMul * AnimTiming.Scale(_speed)),
+            Hold = (float)(AnimTiming.Land * AnimTiming.Scale(_speed)),
+        };
+    }
+
+    /// <summary>Where a card's tile sits now, tracked every frame since neighbours slide.</summary>
+    private Vector2 TileCenter(string cardId)
+    {
+        var tile = _board.TileFor(cardId);
+        if (tile == null) return SourcePoint(cardId);
+        return tile.GetGlobalRect().Position + BoardView.TileExtent / 2;
+    }
+
+    private void UpdateFlights(float dt)
+    {
+        for (var i = 0; i < _flightCount; i++)
+        {
+            ref var f = ref _flights[i];
+            f.T += dt;
+            var to = TileCenter(f.CardId);
+            if (!f.Landed)
+            {
+                var k = Math.Min(1f, f.T / Math.Max(0.001f, f.Dur));
+                var e = Curves.SineInOut(k);
+                // Lift and swell over the first third, then shrink onto the tile.
+                var scale = k < 0.33f
+                    ? Mathf.Lerp(f.StartScale, f.PeakScale, k / 0.33f)
+                    : Mathf.Lerp(f.PeakScale, BoardView.TileScaleValue, (k - 0.33f) / 0.67f);
+                // The control point follows the tile, which can still be sliding while the card flies.
+                var at = Curves.Bezier(f.From, Curves.ArcControl(f.From, to), to, e);
+                f.View.Scale = Vector2.One * scale;
+                f.View.Position = at - CardView.CardSize / 2;
+                f.View.Rotation = Mathf.Sin(k * Mathf.Pi) * -0.08f;
+                if (k >= 1f)
+                {
+                    f.Landed = true;
+                    f.T = 0;
+                    f.View.Rotation = 0;
+                    _board.Reveal(f.CardId, false);
+                    LandGlow(to);
+                }
+                continue;
+            }
+            f.View.Position = to - CardView.CardSize / 2;
+            var h = Math.Min(1f, f.T / Math.Max(0.001f, f.Hold));
+            f.View.Modulate = new Color(1, 1, 1, 1 - h);
+            if (h < 1f) continue;
+            _cards.Give(f.View);
+            _flights[i] = _flights[--_flightCount];
+            _flights[_flightCount] = default;
+            i--;
+        }
+    }
+
+    private void LandGlow(Vector2 at, float alpha = 0.85f)
+    {
+        var g = _fx.TakeGlow();
+        if (g == null) return;
+        var size = BoardView.TileExtent * 1.6f;
+        g.Size = size;
+        g.PivotOffset = size / 2;
+        g.Position = at - size / 2;
+        g.ZIndex = 49;
+        g.ZAsRelative = false;
+        g.Modulate = new Color(1f, 0.85f, 0.45f, alpha);
+        var tw = NewTween();
+        tw.TweenProperty(g, "modulate:a", 0f, AnimTiming.Land * AnimTiming.Scale(_speed) * 3);
+        tw.TweenCallback(Callable.From(() => _fx.Give(g)));
+    }
+
+    /// <summary>A token grows out of the card that made it, with a glow where it came from.</summary>
+    private void OnToken(TokenCue c)
+    {
+        var src = SourcePoint(c.SourceCardId);
+        LandGlow(src, 0.7f);
+        // A copy arcs out of the source, growing from a fifth of tile size; without one the tile
+        // grows in place about the source side.
+        var def = _defOf(c.CardId);
+        var v = def != null && _flightCount < _flights.Length ? _cards.Take(def) : null;
+        if (v == null) { _board.Reveal(c.CardId, true, src); return; }
+        var small = BoardView.TileScaleValue * 0.2f;
+        Launch(v, c.CardId, src, small, BoardView.TileScaleValue * 1.15f, 1.2f);
+    }
+
+    /// <summary>Lands or drops every flight in progress, revealing its tile.</summary>
+    private void EndFlights()
+    {
+        for (var i = 0; i < _flightCount; i++)
+        {
+            ref var f = ref _flights[i];
+            if (IsInstanceValid(f.View)) _cards.Give(f.View);
+            if (_board != null && IsInstanceValid(_board)) _board.Reveal(f.CardId, false);
+            f = default;
+        }
+        _flightCount = 0;
+    }
     private void OnLeave(LeaveCue c) { }
     private void OnStat(StatCue c) { }
     private void OnEnd(EndCue c)
     {
+        // Cues past the per-frame cap can be dropped, so anything still hidden fades in now.
+        _board.RevealAll();
         if (c.Skipped) { _stack.Collapse(c.TotalTriggers); return; }
         var n = Math.Max(1, _stack.Visible);
         _stack.Drain(Math.Min(0.6, AnimTiming.Drain * AnimTiming.Scale(_speed) * n));
@@ -221,6 +372,8 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         _pruneAt = 32;
         _stack?.Clear();
         _statFx?.Clear();
+        EndFlights();
+        if (_board != null && IsInstanceValid(_board)) _board.RevealAll();
         _cards?.GiveAll();
         _fx?.GiveAll();
     }

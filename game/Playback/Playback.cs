@@ -45,6 +45,7 @@ public partial class CascadePlayback : Control, IPlaybackSink
     private BoardView _board = null!;
     private Func<string, string> _nameOf = id => id;
     private Action _refreshStatic = () => { };
+    private Action<bool> _setHidePending = _ => { };
     private Control _shakeTarget = null!;
 
     private PlaybackSpeed _speed = PlaybackSpeed.Normal;
@@ -99,8 +100,9 @@ public partial class CascadePlayback : Control, IPlaybackSink
     }
 
     /// <summary>Wires the sink to the play screen. Call once, after this node is in the tree.</summary>
-    public void Attach(Hud hud, BoardView board, Func<string, string> nameOf, Action refreshStatic, Control shakeTarget)
+    public void Attach(Hud hud, BoardView board, Func<string, string> nameOf, Action refreshStatic, Control shakeTarget, Action<bool> setHidePending)
     {
+        _setHidePending = setHidePending;
         _hud = hud;
         _board = board;
         _nameOf = nameOf;
@@ -195,7 +197,10 @@ public partial class CascadePlayback : Control, IPlaybackSink
         _tail = 0;
 
         // Board and hand jump to the final layout so new permanents are there to pulse.
-        _refreshStatic();
+        // New tiles wait hidden for the cue that brings them in; Finish reveals any left over.
+        _setHidePending(_speed != PlaybackSpeed.Skip && events.Count > 0);
+        try { _refreshStatic(); }
+        finally { _setHidePending(false); }
 
         if (_speed == PlaybackSpeed.Skip || events.Count == 0)
         {
@@ -532,7 +537,8 @@ public partial class CascadePlayback : Control, IPlaybackSink
     {
         if (cardId.Length == 0) return;
         var tile = _board.TileFor(cardId);
-        if (tile == null) return;
+        // A tile waiting for its reveal, or mid enter, owns its own alpha and scale.
+        if (tile == null || !_board.IsSettled(cardId)) return;
         if (_pulses.TryGetValue(tile, out var old) && old.IsValid()) old.Kill();
         tile.PivotOffset = tile.Size / 2;
         tile.Scale = Vector2.One * 1.14f;
@@ -668,6 +674,8 @@ public partial class CascadePlayback : Control, IPlaybackSink
             if (IsInstanceValid(tile)) { tile.Scale = Vector2.One; tile.Modulate = Colors.White; }
         }
         _pulses.Clear();
+        // Without an EndCue nothing else reveals tiles a cancelled or never-begun playback hid.
+        if (!began || _cancelling || Cues == null) _board.RevealAll();
         var done = _done;
         _done = null;
         // Only after a BeginCue, so the sink never sees an End with no Begin. A throwing sink must
