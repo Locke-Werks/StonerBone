@@ -74,7 +74,7 @@ public partial class BoardView : PanelContainer
             .Select(g => (Def: g.First().Def, Count: g.Count(), Bonus: g.Aggregate(Num.Zero, (a, p) => a + p.Bonus)))
             .OrderBy(g => g.Def.Type).ThenBy(g => g.Def.Name)
             .ToList();
-        _summary.Text = s.Board.Count == 0 ? "Board" : $"Board: {s.Board.Count:N0} permanents, {groups.Count} kinds";
+        _summary.Text = s.Board.Count == 0 ? "Board" : $"Board: {((StonerBone.Core.Num)s.Board.Count).ToDisplay()} permanents, {groups.Count} kinds";
 
         // Piles are kept per card id and only their counts redone: building a CardView per tile on
         // every play was a visible stall at the start of each cascade.

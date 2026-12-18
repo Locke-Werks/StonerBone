@@ -96,10 +96,10 @@ public partial class Hud : PanelContainer
     public void Refresh(RunState s, int chain)
     {
         _turn.Text = $"Turn {Math.Max(s.Turn, 1)}/{RunState.TotalTurns}";
-        _charge.Text = $"Charge {s.Charge:N0} (+{s.MaxCharge:N0}/turn)";
+        _charge.Text = $"Charge {((StonerBone.Core.Num)s.Charge).ToDisplay()} (+{((StonerBone.Core.Num)s.MaxCharge).ToDisplay()}/turn)";
         _life.Text = "Life " + Stat(s.Life, s.LifeInfiniteTurn);
         _damage.Text = "Damage " + Stat(s.Damage, s.DamageInfiniteTurn);
-        _chain.Text = $"Chain {chain:N0}";
+        _chain.Text = $"Chain {((StonerBone.Core.Num)chain).ToDisplay()}";
         _liveChain = -1; // the labels no longer show what SetLive last wrote
         ApplyFontStep();
     }
@@ -150,7 +150,7 @@ public partial class Hud : PanelContainer
         _liveChain = chain;
         _life.Text = "Life " + life;
         _damage.Text = "Damage " + damage;
-        _chain.Text = $"Chain {chain:N0}";
+        _chain.Text = $"Chain {((StonerBone.Core.Num)chain).ToDisplay()}";
         ApplyFontStep();
     }
 

@@ -957,7 +957,7 @@ public partial class StackView : Control
             if (shown != _lastText)
             {
                 // Size only when the text changes; the count spins every frame but its digits do not.
-                var text = shown.ToString("N0");
+                var text = ((StonerBone.Core.Num)shown).ToDisplay();
                 _count.Text = text;
                 _lastText = shown;
                 // The font only shrinks as the count grows; it starts over at full size when the

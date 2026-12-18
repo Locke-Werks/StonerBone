@@ -480,8 +480,8 @@ public partial class CascadePlayback : Control, IPlaybackSink
     {
         if (b.Label != null) return b.Label;
         if (b.CardId.Length == 0) return "";
-        if (b.SameSource) return b.Count > 1 ? $"{_nameOf(b.CardId)} \u00d7{b.Count:N0}" : _nameOf(b.CardId);
-        return b.TopCount > 1 ? $"{_nameOf(b.CardId)} \u00d7{b.TopCount:N0} and more" : $"{_nameOf(b.CardId)} and more";
+        if (b.SameSource) return b.Count > 1 ? $"{_nameOf(b.CardId)} \u00d7{((StonerBone.Core.Num)b.Count).ToDisplay()}" : _nameOf(b.CardId);
+        return b.TopCount > 1 ? $"{_nameOf(b.CardId)} \u00d7{((StonerBone.Core.Num)b.TopCount).ToDisplay()} and more" : $"{_nameOf(b.CardId)} and more";
     }
 
     /// <summary>

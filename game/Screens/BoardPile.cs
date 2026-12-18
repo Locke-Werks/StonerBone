@@ -62,8 +62,8 @@ public sealed class BoardPile
     /// <summary>Count text, cached for the counts a pile normally reaches so a reveal does not allocate.</summary>
     public static string NumberText(int n)
     {
-        if ((uint)n >= Numbers.Length) return n.ToString("N0");
-        return Numbers[n] ??= n.ToString("N0");
+        if ((uint)n >= Numbers.Length) return ((StonerBone.Core.Num)n).ToDisplay();
+        return Numbers[n] ??= ((StonerBone.Core.Num)n).ToDisplay();
     }
 }
 
