@@ -172,7 +172,9 @@ public sealed class StatFx
                 sl.Glow.Visible = true;
                 sl.Glow.Scale = Vector2.One * (size / sl.GlowSize);
                 sl.Glow.Position = sl.At - sl.Glow.Size / 2;
-                sl.Glow.Modulate = new Color(1, 1, 1, 0.9f * (1f - t));
+                // Ramps in over the first tenth of the pulse so the glow fades up instead of popping.
+                var fadeIn = Mathf.Min(1f, t / 0.1f);
+                sl.Glow.Modulate = new Color(1, 1, 1, 0.9f * fadeIn * (1f - t));
             }
         }
     }

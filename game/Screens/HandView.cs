@@ -289,6 +289,8 @@ public partial class HandView : Control
         var c = _pending[0];
         _pending.RemoveAt(0);
         if (!IsInstanceValid(c)) return true;
+        // The budgeted builder may not have reached this card yet; one face now beats a frame of back.
+        if (!c.HasFace) c.BuildFace();
         c.SetHidden(false);
         c.StartFlight(from - GlobalPosition - SmallSize / 2, (float)AnimTiming.Flight * TimeScale);
         c.ZIndex = 90;

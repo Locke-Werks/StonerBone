@@ -162,7 +162,10 @@ public partial class StackView : Control
         }
 
         if (_fan.Count >= MaxVisible) MergeOldest();
-        var v = _layer.Cards.Take(def);
+        // The last free copy is reserved for the pile face, so an exhausted pool never leaves the
+        // pile showing a bare back where the firing card's art should be.
+        var faceReserve = _face == null ? 1 : 0;
+        var v = _layer.Cards.InUse < _layer.Cards.Size - faceReserve ? _layer.Cards.Take(def) : null;
         if (v == null)
         {
             // Every copy is in the air: the trigger still counts, it just lands as pile thickness.

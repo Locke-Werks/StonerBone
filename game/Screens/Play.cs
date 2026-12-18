@@ -41,7 +41,7 @@ public partial class Play : Control
     private Control _results = null!;
     private VBoxContainer _resultsBody = null!;
 
-    private bool _ready, _busy, _auto, _usedAuto, _finished;
+    private bool _ready, _busy, _animating, _auto, _usedAuto, _finished;
     private int _generation; // bumped per run so a pending Auto step from an old run does nothing
     private int _chain;
     private bool _autotest, _autotestCascade;
@@ -108,6 +108,7 @@ public partial class Play : Control
         var seed = (ulong)Random.Shared.NextInt64(long.MinValue, long.MaxValue);
         _run = Run.Start(deck.Expand(_pool), seed, _pool.ById.Values);
         _busy = false;
+        _animating = false;
         _usedAuto = _auto;
         _finished = false;
         _generation++;
@@ -291,9 +292,10 @@ public partial class Play : Control
 
     public override void _Process(double delta)
     {
-        // While a play resolves and animates, no gen2 collection at all: the resolver's million
-        // events made blocking gen2 pauses of 35 to 46 ms mid-cascade. They run between plays instead.
-        var mode = _busy ? System.Runtime.GCLatencyMode.LowLatency : System.Runtime.GCLatencyMode.SustainedLowLatency;
+        // While a play is on screen, no gen2 collection at all: the resolver's million events made
+        // blocking gen2 pauses of 35 to 46 ms mid-cascade. The background resolve and the pauses
+        // between Auto steps stay in the screen's mode so gen2 still gets to run and the heap stays flat.
+        var mode = _animating ? System.Runtime.GCLatencyMode.LowLatency : System.Runtime.GCLatencyMode.SustainedLowLatency;
         if (System.Runtime.GCSettings.LatencyMode != mode) System.Runtime.GCSettings.LatencyMode = mode;
         if (!_handDirty || !_busy) return;
         var t0 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -405,6 +407,7 @@ public partial class Play : Control
         _auto = false;
         _hud.SetAuto(false);
         _busy = false;
+        _animating = false;
         RestoreGcMode();
         _leaveArmedAt = 0;
         if (BackRequested != null) BackRequested();
@@ -426,7 +429,6 @@ public partial class Play : Control
     private async void Route(Func<IReadOnlyList<SimEvent>> resolve, Action? then)
     {
         _busy = true;
-        System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.LowLatency; // before the resolver starts allocating
         var run = _run!;
         var gen = _generation;
         IReadOnlyList<SimEvent> events;
@@ -460,9 +462,13 @@ public partial class Play : Control
         if (!IsInstanceValid(this) || !IsInsideTree()) return; // the screen was left meanwhile
         if (gen != _generation || run != _run) return; // a new run started meanwhile
         _chain = chain;
+        _animating = true;
+        System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.LowLatency;
         _sink.Play(events, run.State, () =>
         {
             _busy = false;
+            _animating = false;
+            System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
             if (run != _run) return; // a new run started meanwhile
             _hud.Refresh(run.State, _chain); // the sink already laid out the board from this state
             RefreshHandIfDirty();
