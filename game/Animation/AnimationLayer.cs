@@ -58,6 +58,16 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
     /// <summary>Card copies refused because a pool was empty, stack and flight pools together.</summary>
     public long CardMisses => (_cards?.Misses ?? 0) + (_flightCards?.Misses ?? 0);
 
+    /// <summary>Flights refused because every flight slot was busy, counted like a pool miss.</summary>
+    public long FlightMisses { get; private set; }
+
+    private CardView? TakeFlightCopy(CardDef def)
+    {
+        if (_flightCount < _flights.Length) return _flightCards.Take(def);
+        FlightMisses++;
+        return null;
+    }
+
     public PlaybackSpeed Speed
     {
         get => _speed;
@@ -315,7 +325,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
     {
         PlaysSeen++;
         var def = _defOf(c.CardId);
-        var v = def != null && _flightCount < _flights.Length ? _flightCards.Take(def) : null;
+        var v = def != null ? TakeFlightCopy(def) : null;
         if (v == null) { _board.Reveal(c.CardId, false); return; }
         // From the hand card itself, which the hand hides as the copy takes its place.
         var from = DeckPoint + new Vector2(HandView.SmallSize.X / 2, -HandView.SmallSize.Y / 2);
@@ -444,7 +454,7 @@ public partial class AnimationLayer : CanvasLayer, ICueSink
         // A copy arcs out of the source, growing from a fifth of tile size; without one the tile
         // grows in place about the source side.
         var def = _defOf(c.CardId);
-        var v = def != null && _flightCount < _flights.Length ? _flightCards.Take(def) : null;
+        var v = def != null ? TakeFlightCopy(def) : null;
         if (v == null) { _board.Reveal(c.CardId, true, src); return; }
         var small = BoardView.TileScaleValue * 0.2f;
         Launch(v, c.CardId, src, small, BoardView.TileScaleValue * 1.15f, 1.2f);

@@ -56,6 +56,7 @@ public partial class Play : Control
         _pool = CardPool.LoadEmbedded();
         // A capped play allocates millions of events; keep the collector from blocking a frame on a
         // full compacting gen2 while a cascade is on screen.
+        _priorGcMode = System.Runtime.GCSettings.LatencyMode;
         System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
 
         foreach (var a in OS.GetCmdlineUserArgs())
@@ -280,6 +281,14 @@ public partial class Play : Control
         _hand.SetHand(_run.State.Hand, i => _run.CanPlay(i), _run.State.Charge);
     }
 
+    private System.Runtime.GCLatencyMode _priorGcMode = System.Runtime.GCLatencyMode.Interactive;
+
+    // LowLatency is process-wide: a screen left or freed mid-play must not keep gen2 suppressed
+    // on every other screen, and _Process stops running once the screen is gone.
+    private void RestoreGcMode() => System.Runtime.GCSettings.LatencyMode = _priorGcMode;
+
+    public override void _ExitTree() => RestoreGcMode();
+
     public override void _Process(double delta)
     {
         // While a play resolves and animates, no gen2 collection at all: the resolver's million
@@ -396,6 +405,7 @@ public partial class Play : Control
         _auto = false;
         _hud.SetAuto(false);
         _busy = false;
+        RestoreGcMode();
         _leaveArmedAt = 0;
         if (BackRequested != null) BackRequested();
         else GetTree().Quit();
@@ -875,7 +885,7 @@ public partial class Play : Control
         // past those, what remains is the engine drawing a large hand, which the frame probes show.
         GD.Print($"[cascade] brief frame limits: max busy frame without a GC pause {maxBusyNoGc:F1} ms (under 50: {maxBusyNoGc < 50}), p99 {p99:F1} ms (under 17.5: {p99 < 17.5}); heap peak while busy {heapMax / (1024 * 1024):N0} MB");
         GD.Print($"[anim] frame budget: {maxTick <= 20 && maxGc <= 25} (max playback tick {maxTick:F1} ms, max GC pause {maxGc:F0} ms)");
-        GD.Print($"[anim] card pool never empty: {_anim.CardMisses == 0} (misses {_anim.CardMisses})");
+        GD.Print($"[anim] card pool never empty: {_anim.CardMisses == 0 && _anim.FlightMisses == 0} (stack and flight pool misses {_anim.CardMisses}, flight slots full {_anim.FlightMisses})");
 
         // Skip mid-cascade: must finish inside the press.
         var skipOk = false;
@@ -980,6 +990,13 @@ public partial class Play : Control
         return new Left(_anim.PooledInUse, _board.PendingCount, _board.HiddenTiles, _board.UnsettledCopies, _hand.PendingCount, unshown);
     }
 
+    private static int Subtree(Node n)
+    {
+        var count = 1;
+        foreach (var c in n.GetChildren()) count += Subtree(c);
+        return count;
+    }
+
     private async Task Seconds(double s)
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -996,19 +1013,28 @@ public partial class Play : Control
         var cascade = (CascadePlayback)_sink;
         if (_sink.Speed != PlaybackSpeed.Fast) await ClickButton(_hud.SpeedButton(PlaybackSpeed.Fast));
         var ended = false;
-        int steps = 0, peak = 0;
+        int steps = 0, peak = 0, before = 0, beforeState = 0;
         for (var attempt = 0; attempt < 12 && !ended; attempt++)
         {
             Start(deck);
             await Frames(3);
             if (!_auto) await ClickButton(_hud.AutoButton);
             var playing = false;
+            int prevNodes = (int)GetTree().GetNodeCount(), prevState = Subtree(_hand) + Subtree(_board);
             for (var f = 0; f < 40000 && !_results.Visible; f++)
             {
                 await Frames(1);
                 // Peak node count of the cascade now playing, from its first frame.
                 var nodes = (int)GetTree().GetNodeCount();
-                if (cascade.IsPlaying && !playing) peak = nodes;
+                if (cascade.IsPlaying && !playing)
+                {
+                    peak = nodes;
+                    // The frame before it began; the board has already been refreshed for this
+                    // cascade by now, so its growth is explained against the views below.
+                    before = prevNodes;
+                    beforeState = prevState;
+                }
+                if (!cascade.IsPlaying) { prevNodes = nodes; prevState = Subtree(_hand) + Subtree(_board); }
                 playing = cascade.IsPlaying;
                 if (playing) peak = Math.Max(peak, nodes);
                 // A capped cascade (hundreds of thousands of steps) where one comes; a long one on the last tries.
@@ -1029,13 +1055,18 @@ public partial class Play : Control
         await Seconds(1.2);
         var left = Leftovers();
         var settled = (int)GetTree().GetNodeCount();
-        const int nodeSlack = StonerBone.Game.Animation.AnimationLayer.CardPoolSize + StonerBone.Game.Animation.EffectPool.GlowCount
-            + StonerBone.Game.Animation.EffectPool.StreakCount + StonerBone.Game.Animation.EffectPool.SparkCount + 64;
+        const int nodeSlack = StonerBone.Game.Animation.AnimationLayer.CardPoolSize + StonerBone.Game.Animation.AnimationLayer.FlightPoolSize
+            + StonerBone.Game.Animation.EffectPool.GlowCount + StonerBone.Game.Animation.EffectPool.StreakCount
+            + StonerBone.Game.Animation.EffectPool.SparkCount + 64;
         GD.Print($"[cascade] natural end at Fast: cascade of {steps} steps found {ended}, 1.2 s later {left}");
-        // Pools are built before any run, so a cascade's only transient nodes are leaving hand cards
-        // and board tiles; its peak may not pass what it settles to by more than the pool slack.
-        GD.Print($"[cascade] nodes over that cascade: peak {peak}, settled {settled}, transient {peak - settled} of allowed {nodeSlack}");
-        GD.Print($"[anim] node bound: {ended && peak - settled <= nodeSlack}");
+        // Transient: the peak may not pass the settled count by more than the pool slack. Kept: what
+        // the cascade left behind, less what the new hand and board hold, may not pass it either, so
+        // a leak that outlives the cascade fails too.
+        var stateGrowth = Subtree(_hand) + Subtree(_board) - beforeState;
+        var growth = settled - before;
+        var unexplained = growth - stateGrowth;
+        GD.Print($"[cascade] nodes over that cascade: before {before}, peak {peak}, settled {settled}, transient {peak - settled}; growth {growth}, of it hand and board {stateGrowth}, unexplained {unexplained}; allowed {nodeSlack}");
+        GD.Print($"[anim] node bound: {ended && peak - settled <= nodeSlack && unexplained <= nodeSlack}");
         if (left.HandUnshown > 0)
             GD.Print("[cascade] hand cards not shown: " + string.Join(", ", _hand.Cards.Where(c => !c.Waiting && c.Alpha < 0.999f).Select(c => $"{c.Def.Id} a={c.Alpha:F2} fading={c.Fading}")));
         GD.Print($"[anim] natural end clean: {ended && left.Clean}");
