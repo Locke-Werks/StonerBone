@@ -526,27 +526,8 @@ public partial class CascadePlayback : Control, IPlaybackSink
 
     private static double Log10(Num n) => n.Value.Sign > 0 ? BigInteger.Log10(n.Value) : 0;
 
-    /// <summary>
-    /// Num.ToDisplay goes through BigInteger.ToString, which is quadratic in the digit count; past a
-    /// cap a running total can be hundreds of thousands of digits and that one call stalls a frame
-    /// for seconds. Above 10^300 this reads the exponent from the bit length instead. Same format.
-    /// </summary>
-    public static string Display(Num n)
-    {
-        var v = n.Value;
-        if (v.IsZero || v.GetBitLength() < 1000) return n.ToDisplay();
-        var sign = v.Sign < 0 ? "-" : "";
-        var abs = BigInteger.Abs(v);
-        // Keep the top 64 bits for the mantissa; the dropped bits only move it by 2^-60.
-        var shift = (int)abs.GetBitLength() - 64;
-        var top = (double)(abs >> shift);
-        var log = Math.Log10(top) + shift * Math.Log10(2);
-        var exp = (long)Math.Floor(log);
-        var mant = Math.Pow(10, log - exp);
-        var hundredths = (long)Math.Floor(mant * 100 + 1e-9);
-        if (hundredths >= 1000) { hundredths /= 10; exp++; }
-        return $"{sign}{hundredths / 100}.{hundredths % 100:D2}e{exp}";
-    }
+    /// <summary>Num.ToDisplay reads the magnitude from the bit length, so it stays fast for huge totals.</summary>
+    public static string Display(Num n) => n.ToDisplay();
 
     private void Show(Beat b)
     {
